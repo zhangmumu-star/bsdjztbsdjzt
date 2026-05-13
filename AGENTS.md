@@ -201,7 +201,7 @@
 
 #### Task 3.1 - System Prompt 设计
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`critical`
 - **类型**：`feature`
 - **输出文件**：`js/prompt-builder.js`
