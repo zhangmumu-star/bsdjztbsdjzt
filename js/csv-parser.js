@@ -42,9 +42,19 @@ var CsvParser = (function () {
     }
 
     var fields = result.meta.fields || [];
+    if (fields.length === 0) {
+      App.showToast('CSV 文件没有检测到表头字段', 'error');
+      return;
+    }
+
     var data = result.data.map(function (row) {
       return cleanRow(row, fields);
     });
+
+    if (data.length === 0) {
+      App.showToast('CSV 文件没有数据行（只有表头）', 'error');
+      return;
+    }
 
     window.csvData = {
       fields: fields,

@@ -45,6 +45,7 @@ var ChartRenderer = (function () {
 
   function buildScatterOption(config, rawData) {
     var data = [];
+    var validRows = [];
     var xField = config.xField;
     var yField = config.yField;
     var labelField = config.labelField;
@@ -58,10 +59,11 @@ var ChartRenderer = (function () {
       if (labelField && row[labelField] !== undefined) {
         item.name = row[labelField];
       }
-      if (sizeField && row[sizeField] !== null) {
+      if (sizeField && row[sizeField] !== null && row[sizeField] !== undefined) {
         item.symbolSize = Math.max(8, Math.min(60, row[sizeField] * 10));
       }
       data.push(item);
+      validRows.push(row);
     });
 
     var option = {
@@ -72,8 +74,8 @@ var ChartRenderer = (function () {
           var result = '<strong>' + (params.name || '') + '</strong><br/>';
           result += xField + ': ' + params.value[0] + '<br/>';
           result += yField + ': ' + params.value[1];
-          if (sizeField && params.data && params.data.symbolSize) {
-            result += '<br/>' + sizeField + ': ' + rawData[params.dataIndex][sizeField];
+          if (sizeField && validRows[params.dataIndex]) {
+            result += '<br/>' + sizeField + ': ' + validRows[params.dataIndex][sizeField];
           }
           return result;
         }
