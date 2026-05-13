@@ -339,7 +339,7 @@
 
 #### Task 6.3 - API 链路测试
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`high`
 - **类型**：`test`
 - **输出文件**：`js/test-api.js`

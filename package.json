@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "vercel dev"
+    "start": "vercel dev"
   },
   "devDependencies": {
+    "dotenv": "^17.4.2",
     "vercel": "^39.0.0"
   }
 }
