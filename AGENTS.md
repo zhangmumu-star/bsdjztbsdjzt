@@ -326,7 +326,7 @@
 
 #### Task 6.2 - CSV 解析测试
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`high`
 - **类型**：`test`
 - **输出文件**：`js/test-csv-parser.js`
