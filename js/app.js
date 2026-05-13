@@ -164,13 +164,123 @@
       return;
     }
 
+    var settings = loadSettings();
+    if (!settings.apiKey) {
+      showToast('请先在设置中配置 API Key', 'error');
+      var modal = document.getElementById('settings-modal');
+      if (modal) modal.classList.remove('hidden');
+      return;
+    }
+
     appendMessage('user', text);
     chatInput.value = '';
     chatInput.style.height = 'auto';
     lastFailedText = null;
 
     var loadingEl = appendLoading();
-    requestAI(text, loadingEl, 0);
+    requestAIDirect(text, loadingEl, 0);
+  }
+
+  function requestAIDirect(userText, loadingEl, retryCount) {
+    var settings = loadSettings();
+    if (!settings.apiKey) {
+      removeMessage(loadingEl);
+      requestAI(userText, appendLoading(), retryCount);
+      return;
+    }
+
+    var systemPrompt = '';
+    if (typeof PromptBuilder !== 'undefined') {
+      systemPrompt = PromptBuilder.build(userText);
+    }
+
+    var history = [];
+    if (typeof ChatHistory !== 'undefined') {
+      history = ChatHistory.getRecent(10);
+    }
+
+    var messages = [{ role: 'system', content: systemPrompt }];
+    for (var i = 0; i < history.length; i++) {
+      messages.push(history[i]);
+    }
+    messages.push({ role: 'user', content: userText });
+
+    var baseURL = settings.baseURL.replace(/\/+$/, '');
+
+    var controller = new AbortController();
+    var timeout = setTimeout(function () {
+      controller.abort();
+    }, 60000);
+
+    fetch(baseURL + '/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + settings.apiKey
+      },
+      body: JSON.stringify({
+        model: settings.model,
+        messages: messages,
+        temperature: 0.3,
+        max_tokens: 1024
+      }),
+      signal: controller.signal
+    })
+      .then(function (res) {
+        clearTimeout(timeout);
+        if (!res.ok) {
+          return res.json().then(function (errData) {
+            var errMsg = 'API 请求失败: ' + res.status;
+            if (errData && errData.error && errData.error.message) {
+              errMsg = errData.error.message;
+            }
+            throw new Error(errMsg);
+          }).catch(function (parseErr) {
+            if (parseErr.message && parseErr.message.indexOf('API') !== -1) {
+              throw parseErr;
+            }
+            throw new Error('API 请求失败: ' + res.status);
+          });
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        removeMessage(loadingEl);
+
+        var reply = '';
+        if (data.choices && data.choices[0] && data.choices[0].message) {
+          reply = data.choices[0].message.content;
+        }
+
+        handleAIReply(reply, userText);
+      })
+      .catch(function (err) {
+        clearTimeout(timeout);
+        removeMessage(loadingEl);
+
+        if (retryCount === 0) {
+          var retryLoading = appendLoading();
+          requestAIDirect(userText, retryLoading, 1);
+          return;
+        }
+
+        lastFailedText = userText;
+        var errorMsg = err.name === 'AbortError'
+          ? '请求超时，请稍后再试'
+          : err.message || '网络异常';
+
+        var failEl = appendMessage('assistant', '');
+        var bubble = failEl.querySelector('.msg-bubble');
+        bubble.innerHTML = '<span>' + escapeHtml(errorMsg) + '</span><br><button class="retry-btn">重新发送</button>';
+        bubble.querySelector('.retry-btn').addEventListener('click', function () {
+          removeMessage(failEl);
+          if (lastFailedText) {
+            var retryLoading2 = appendLoading();
+            requestAIDirect(lastFailedText, retryLoading2, 0);
+            lastFailedText = null;
+          }
+        });
+      });
   }
 
   function requestAI(userText, loadingEl, retryCount) {
@@ -213,34 +323,7 @@
       })
       .then(function (data) {
         removeMessage(loadingEl);
-
-        var config = parseAIResponse(data.reply || '');
-        if (!config) {
-          showParseFailure(userText, 'AI 返回了无法识别的格式，请重新描述需求。');
-          return;
-        }
-
-        if (typeof FieldMatcher !== 'undefined') {
-          var matchResult = FieldMatcher.matchFields(config, fields);
-          if (!matchResult.success) {
-            showParseFailure(userText, 'AI 返回了无法识别的字段名，请重新描述需求。');
-            return;
-          }
-          config = matchResult.config;
-        }
-
-        if (typeof ChatHistory !== 'undefined') {
-          ChatHistory.add('user', userText);
-          ChatHistory.add('assistant', JSON.stringify(config));
-        }
-
-        if (config.explanation) {
-          appendMessage('assistant', config.explanation);
-        }
-
-        if (typeof ChartRenderer !== 'undefined') {
-          ChartRenderer.render(config, window.csvData.data);
-        }
+        handleAIReply(data.reply || '', userText);
       })
       .catch(function (err) {
         removeMessage(loadingEl);
@@ -270,6 +353,38 @@
       });
   }
 
+  function handleAIReply(reply, userText) {
+    var fields = window.csvData.fields || [];
+
+    var config = parseAIResponse(reply);
+    if (!config) {
+      showParseFailure(userText, 'AI 返回了无法识别的格式，请重新描述需求。');
+      return;
+    }
+
+    if (typeof FieldMatcher !== 'undefined') {
+      var matchResult = FieldMatcher.matchFields(config, fields);
+      if (!matchResult.success) {
+        showParseFailure(userText, 'AI 返回了无法识别的字段名，请重新描述需求。');
+        return;
+      }
+      config = matchResult.config;
+    }
+
+    if (typeof ChatHistory !== 'undefined') {
+      ChatHistory.add('user', userText);
+      ChatHistory.add('assistant', JSON.stringify(config));
+    }
+
+    if (config.explanation) {
+      appendMessage('assistant', config.explanation);
+    }
+
+    if (typeof ChartRenderer !== 'undefined') {
+      ChartRenderer.render(config, window.csvData.data);
+    }
+  }
+
   function showParseFailure(userText, message) {
     lastFailedText = userText;
     var failEl = appendMessage('assistant', '');
@@ -279,7 +394,7 @@
       removeMessage(failEl);
       if (lastFailedText) {
         var retryLoading = appendLoading();
-        requestAI(lastFailedText, retryLoading, 0);
+        requestAIDirect(lastFailedText, retryLoading, 0);
         lastFailedText = null;
       }
     });

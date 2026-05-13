@@ -403,7 +403,7 @@
 
 #### Task 7.2 - 前端直调 AI API
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`high`
 - **类型**：`feature`
 - **输出文件**：`js/app.js`（增量修改）
