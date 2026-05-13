@@ -143,7 +143,7 @@
 
 #### Task 1.2 - CSV 解析与数据预处理
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`high`
 - **类型**：`feature`
 - **输出文件**：`js/csv-parser.js`
