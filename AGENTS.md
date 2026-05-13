@@ -275,7 +275,7 @@
 
 #### Task 5.1 - 聊天历史管理
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`medium`
 - **类型**：`feature`
 - **输出文件**：`js/chat-history.js`
