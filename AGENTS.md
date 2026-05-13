@@ -171,7 +171,7 @@
 
 #### Task 2.1 - Vercel Serverless Function
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`high`
 - **类型**：`feature`
 - **输出文件**：`api/chat.js`
