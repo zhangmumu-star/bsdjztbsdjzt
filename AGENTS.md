@@ -389,7 +389,7 @@
 
 #### Task 7.1 - 页面设置弹窗与 localStorage 配置
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`high`
 - **类型**：`feature`
 - **输出文件**：`index.html`、`css/style.css`、`js/app.js`（增量修改）

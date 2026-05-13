@@ -6,9 +6,92 @@
   var chatMessages = document.getElementById('chat-messages');
   var lastFailedText = null;
 
+  var STORAGE_KEY = 'ai_viz_settings';
+  var DEFAULT_SETTINGS = {
+    apiKey: '',
+    baseURL: 'https://api.deepseek.com',
+    model: 'deepseek-chat'
+  };
+
+  function loadSettings() {
+    try {
+      var saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        var parsed = JSON.parse(saved);
+        return {
+          apiKey: parsed.apiKey || '',
+          baseURL: parsed.baseURL || DEFAULT_SETTINGS.baseURL,
+          model: parsed.model || DEFAULT_SETTINGS.model
+        };
+      }
+    } catch (e) {
+      // ignore
+    }
+    return Object.assign({}, DEFAULT_SETTINGS);
+  }
+
+  function saveSettings(settings) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  }
+
+  function initSettingsModal() {
+    var settingsBtn = document.getElementById('settings-btn');
+    var modal = document.getElementById('settings-modal');
+    var closeBtn = document.getElementById('modal-close-btn');
+    var cancelBtn = document.getElementById('settings-cancel-btn');
+    var saveBtn = document.getElementById('settings-save-btn');
+    var defaultBtn = document.getElementById('settings-default-btn');
+    var apiKeyInput = document.getElementById('setting-api-key');
+    var baseURLInput = document.getElementById('setting-base-url');
+    var modelInput = document.getElementById('setting-model');
+
+    function openModal() {
+      var settings = loadSettings();
+      apiKeyInput.value = settings.apiKey;
+      baseURLInput.value = settings.baseURL;
+      modelInput.value = settings.model;
+      modal.classList.remove('hidden');
+      apiKeyInput.focus();
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+    }
+
+    settingsBtn.addEventListener('click', openModal);
+    closeBtn.addEventListener('click', closeModal);
+    cancelBtn.addEventListener('click', closeModal);
+
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+
+    saveBtn.addEventListener('click', function () {
+      saveSettings({
+        apiKey: apiKeyInput.value.trim(),
+        baseURL: baseURLInput.value.trim(),
+        model: modelInput.value.trim()
+      });
+      closeModal();
+      showToast('设置已保存', 'success');
+    });
+
+    defaultBtn.addEventListener('click', function () {
+      baseURLInput.value = DEFAULT_SETTINGS.baseURL;
+      modelInput.value = DEFAULT_SETTINGS.model;
+    });
+  }
+
   function init() {
     bindUploadEvents();
     bindChatEvents();
+    initSettingsModal();
     window.addEventListener('resize', handleResize);
   }
 
