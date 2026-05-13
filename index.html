@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 数据可视化分析工具</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="upload-panel">
+      <div class="panel-header">
+        <h2>数据上传</h2>
+      </div>
+      <div id="upload-area">
+        <div id="drop-zone">
+          <p>拖拽 CSV 文件到此处</p>
+          <p class="hint">或</p>
+          <label for="file-input" class="upload-btn">选择文件</label>
+          <input type="file" id="file-input" accept=".csv" hidden>
+        </div>
+        <div id="file-info" class="hidden">
+          <p id="file-name"></p>
+          <p id="file-rows"></p>
+        </div>
+        <div id="field-list" class="hidden">
+          <h3>检测到的字段</h3>
+          <ul id="fields"></ul>
+        </div>
+      </div>
+    </aside>
+
+    <main id="chat-panel">
+      <div class="panel-header">
+        <h2>对话分析</h2>
+      </div>
+      <div id="chat-messages"></div>
+      <div id="chat-input-area">
+        <textarea id="chat-input" placeholder="请先上传 CSV 数据，然后描述你想要的分析..." rows="1"></textarea>
+        <button id="send-btn" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+    </main>
+
+    <section id="chart-panel">
+      <div class="panel-header">
+        <h2>图表展示</h2>
+      </div>
+      <div id="chart-container">
+        <div id="chart-empty">
+          <p>上传数据后，通过对话生成图表</p>
+        </div>
+        <div id="chart-area" class="hidden"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js"></script>
+  <script src="https://unpkg.com/encoding-japanese@2/encoding.min.js"></script>
+  <script src="js/csv-parser.js"></script>
+  <script src="js/prompt-builder.js"></script>
+  <script src="js/field-matcher.js"></script>
+  <script src="js/chart-renderer.js"></script>
+  <script src="js/chat-history.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -130,7 +130,7 @@
 
 #### Task 1.1 - 项目初始化
 
-- **状态**：`pending`
+- **状态**：`completed`
 - **优先级**：`high`
 - **类型**：`feature`
 - **输出文件**：`index.html`、`css/style.css`、`js/app.js`、`api/chat.js`（空壳）
