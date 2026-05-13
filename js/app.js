@@ -4,6 +4,7 @@
   var chatInput = document.getElementById('chat-input');
   var sendBtn = document.getElementById('send-btn');
   var chatMessages = document.getElementById('chat-messages');
+  var lastFailedText = null;
 
   function init() {
     bindUploadEvents();
@@ -83,25 +84,24 @@
     appendMessage('user', text);
     chatInput.value = '';
     chatInput.style.height = 'auto';
+    lastFailedText = null;
 
-    var loadingEl = appendMessage('assistant', '思考中...', true);
-
-    requestAI(text, loadingEl);
+    var loadingEl = appendLoading();
+    requestAI(text, loadingEl, 0);
   }
 
-  function requestAI(userText, loadingEl) {
+  function requestAI(userText, loadingEl, retryCount) {
     var fields = window.csvData.fields || [];
-    var history = [];
-
-    if (typeof ChatHistory !== 'undefined') {
-      history = ChatHistory.getRecent(10);
-    }
-
     var sampleRows = window.csvData.data.slice(0, 5).map(function (row) {
       var obj = {};
       fields.forEach(function (f) { obj[f] = row[f]; });
       return obj;
     });
+
+    var history = [];
+    if (typeof ChatHistory !== 'undefined') {
+      history = ChatHistory.getRecent(10);
+    }
 
     var body = {
       message: userText,
@@ -116,7 +116,16 @@
       body: JSON.stringify(body)
     })
       .then(function (res) {
-        if (!res.ok) throw new Error('请求失败: ' + res.status);
+        if (!res.ok) {
+          return res.json().then(function (errData) {
+            throw new Error(errData.error || '请求失败: ' + res.status);
+          }).catch(function (parseErr) {
+            if (parseErr.message.indexOf('请求失败') === 0 || parseErr.message.indexOf('API') !== -1) {
+              throw parseErr;
+            }
+            throw new Error('请求失败: ' + res.status);
+          });
+        }
         return res.json();
       })
       .then(function (data) {
@@ -124,14 +133,14 @@
 
         var config = parseAIResponse(data.reply || '');
         if (!config) {
-          appendMessage('assistant', 'AI 返回了无法识别的格式，请重新描述需求。');
+          showParseFailure(userText, 'AI 返回了无法识别的格式，请重新描述需求。');
           return;
         }
 
         if (typeof FieldMatcher !== 'undefined') {
           var matchResult = FieldMatcher.matchFields(config, fields);
           if (!matchResult.success) {
-            appendMessage('assistant', 'AI 返回了无法识别的字段名，请重新描述需求。');
+            showParseFailure(userText, 'AI 返回了无法识别的字段名，请重新描述需求。');
             return;
           }
           config = matchResult.config;
@@ -152,8 +161,45 @@
       })
       .catch(function (err) {
         removeMessage(loadingEl);
-        appendMessage('assistant', '请求出错: ' + err.message + '，请稍后重试。');
+
+        if (retryCount === 0) {
+          var retryLoading = appendLoading();
+          requestAI(userText, retryLoading, 1);
+          return;
+        }
+
+        lastFailedText = userText;
+        var errorMsg = err.name === 'AbortError'
+          ? '请求超时，请稍后再试'
+          : err.message || '网络异常';
+
+        var failEl = appendMessage('assistant', '');
+        var bubble = failEl.querySelector('.msg-bubble');
+        bubble.innerHTML = '<span>' + escapeHtml(errorMsg) + '</span><br><button class="retry-btn">重新发送</button>';
+        bubble.querySelector('.retry-btn').addEventListener('click', function () {
+          removeMessage(failEl);
+          if (lastFailedText) {
+            var retryLoading2 = appendLoading();
+            requestAI(lastFailedText, retryLoading2, 0);
+            lastFailedText = null;
+          }
+        });
       });
+  }
+
+  function showParseFailure(userText, message) {
+    lastFailedText = userText;
+    var failEl = appendMessage('assistant', '');
+    var bubble = failEl.querySelector('.msg-bubble');
+    bubble.innerHTML = '<span>' + escapeHtml(message) + '</span><br><button class="retry-btn">重新发送</button>';
+    bubble.querySelector('.retry-btn').addEventListener('click', function () {
+      removeMessage(failEl);
+      if (lastFailedText) {
+        var retryLoading = appendLoading();
+        requestAI(lastFailedText, retryLoading, 0);
+        lastFailedText = null;
+      }
+    });
   }
 
   function parseAIResponse(text) {
@@ -184,9 +230,9 @@
     return null;
   }
 
-  function appendMessage(role, text, isLoading) {
+  function appendMessage(role, text) {
     var msg = document.createElement('div');
-    msg.className = 'chat-msg ' + role + (isLoading ? ' loading' : '');
+    msg.className = 'chat-msg ' + role;
 
     var label = document.createElement('div');
     label.className = 'msg-label';
@@ -194,7 +240,27 @@
 
     var bubble = document.createElement('div');
     bubble.className = 'msg-bubble';
-    bubble.textContent = text;
+    if (text) bubble.textContent = text;
+
+    msg.appendChild(label);
+    msg.appendChild(bubble);
+    chatMessages.appendChild(msg);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    return msg;
+  }
+
+  function appendLoading() {
+    var msg = document.createElement('div');
+    msg.className = 'chat-msg assistant loading';
+
+    var label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = 'AI';
+
+    var bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.innerHTML = '<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span> 思考中';
 
     msg.appendChild(label);
     msg.appendChild(bubble);
@@ -216,11 +282,17 @@
     }
   }
 
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
   function showToast(message, type) {
     var toast = document.getElementById('toast');
     if (!toast) return;
     toast.textContent = message;
-    toast.className = (type || '') + '';
+    toast.className = type || '';
     toast.classList.remove('hidden');
 
     clearTimeout(window._toastTimer);
