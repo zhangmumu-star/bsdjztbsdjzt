@@ -1,0 +1,321 @@
+# 波士顿矩阵图 - AI 数据可视化分析工具
+
+## 背景
+
+构建一个 AI 驱动的对话式数据可视化分析工具。用户上传 CSV 数据后，通过自然语言与 AI 对话，AI 理解意图并自动完成"选图-映射参数-渲染"的全过程。
+
+## 项目信息
+
+- 项目类型：开发类
+- 技术栈：纯原生 HTML + JS + CSS + ECharts 5.x + Papa Parse + encoding-japanese + Vercel Serverless + DeepSeek API
+- 数据格式：CSV，固定 4 列（数据库、使用量占比、使用量增速、平均成本），GBK/UTF-8 编码
+- 数据量：≤10 万行
+
+---
+
+## 约定（必须严格遵守）
+
+### 1. 文件保护约定（白名单模式）
+
+- **允许修改的文件模式**：
+  - `index.html`
+  - `css/style.css`
+  - `js/app.js`
+  - `js/csv-parser.js`
+  - `js/prompt-builder.js`
+  - `js/field-matcher.js`
+  - `js/chart-renderer.js`
+  - `js/chat-history.js`
+  - `api/chat.js`
+  - `vercel.json`
+  - `package.json`
+- **允许新增的文件模式**：
+  - `css/**`
+  - `js/**`
+  - `api/**`
+  - `vercel.json`
+  - `package.json`
+- **允许删除的文件模式**：
+  - 无（默认不允许删除任何文件）
+- **禁止操作**：不在白名单内的操作一律禁止
+- **AGENTS.md 自身保护**：仅允许修改任务状态字段（`- **状态**：` 行），其他内容不可修改
+- **超出白名单的操作**：必须先与用户交互确认，获得明确同意后方可执行
+
+### 2. 操作权限分层
+
+#### 角色定义
+
+| 角色 | 允许操作 | 禁止操作 |
+|------|---------|---------|
+| **方案/设计 Agent** | 创建/修改 AGENTS.md 的状态字段；读取所有代码；写入文档目录 | 修改代码文件；修改配置文件；修改 AGENTS.md 非状态字段 |
+| **任务执行 Agent** | 修改白名单内的代码文件；写入指定的输出文件 | 修改 AGENTS.md；超出白名单的操作 |
+
+#### 权限规则
+
+- 子 agent 继承对应角色的权限限制
+- 跨权限操作必须与用户交互确认
+- 任何角色都**不能修改 AGENTS.md 的非状态字段**
+
+### 3. 任务执行约定
+
+- **任务产出**：每个任务只能产出对应输出文件中指定的内容，写入指定目录
+- **任务顺序**：任务按编号顺序执行（严格顺序——五轮迭代有明确依赖关系）
+- **跳序执行**：用户明确要求时，先确认依赖是否满足，确认后方可执行
+- **进度确认**：每个任务开始前，先读取 AGENTS.md 确认当前所有任务的状态进度
+- **状态流转规则**：
+  - `pending` → `in_progress`（开始执行时更新）
+  - `in_progress` → `completed`（任务完成时更新）
+  - `in_progress` → `blocked`（遇到阻塞时更新，须说明原因）
+  - `blocked` → `in_progress`（阻塞解除后恢复）
+  - 任何状态 → `cancelled`（仅用户明确要求时，须确认）
+- **任务完成标志**：
+  1. 将对应 Task 状态更新为 `completed`
+  2. 提交 git
+
+### 4. Git 管理约定
+
+- **专用分支**：`agent/dev`，用于管理任务进度
+- **仅限本地**：该分支严禁推送到远程仓库
+- **首次设置**：
+  ```bash
+  git init
+  git add .
+  git commit -m "init: 项目初始化"
+  git checkout -b agent/dev
+  ```
+- **提交时机**：每个任务完成或中断时，必须提交 git（提交内容仅限任务产出和 AGENTS.md 状态变更）
+- **提交信息格式**：`feat: Task x.x - 描述`
+- **分支清理**：全部任务完成后，**等待用户发出指令后再删除** `agent/dev` 分支
+- **AGENTS.md 清理**：全部任务完成后，**等待用户发出指令后再删除** AGENTS.md
+- **未完成时删除指令**：如果用户在任务未全部完成时发出删除分支/AGENTS.md 的指令，**必须先与用户交互确认**，提醒尚有未完成的任务
+- **产出物保留**：任务产出的 `css/`、`js/`、`api/` 目录及所有文件永久保留
+- **归档流程**（全部任务完成后，**等待用户发出指令后再执行**）：
+  ```bash
+  # 1. 确保 agent/dev 分支上所有任务已完成并已提交
+  # 2. 切换到主分支
+  git checkout main
+  # 3. 仅拷贝产出物目录（不带入提交历史和 AGENTS.md）
+  git checkout agent/dev -- css/ js/ api/ vercel.json package.json index.html
+  # 4. 在主分支上提交
+  git commit -m "feat: 归档产出物"
+  # 5. 删除专用分支
+  git branch -D agent/dev
+  # 6. 删除 AGENTS.md
+  git rm AGENTS.md
+  git commit -m "chore: 删除 AGENTS.md"
+  ```
+
+### 5. 安全护栏
+
+以下操作**必须**与用户交互确认后方可执行：
+- 超出白名单范围的文件操作
+- 修改 AGENTS.md 的非状态字段
+- 任务未完成时删除分支或 AGENTS.md
+- 取消任务（状态变更为 `cancelled`）
+
+#### 安全红线（绝对禁止，不可通过确认绕过）
+
+- **禁止前端暴露 API Key**：代码中不得出现硬编码的 API Key，也不得将 Key 放在前端 fetch 的 Header 中
+- **禁止前端直接请求 DeepSeek**：前端只与 Vercel Serverless API 通信，不直接跨域请求 DeepSeek
+- **AI 只输出配置 JSON**：AI 负责生成 configJSON，ECharts 负责渲染，两者解耦
+- **前端画图逻辑必须写通用 renderChart 函数**：不针对特定图表写死
+- **只用 Serverless**：不生成 Express/Flask 等传统后端代码，只生成 Vercel Serverless 单文件函数
+- **全局数据只读**：`window.csvData` 为只读，任何模块不得修改其原始内容
+
+---
+
+## 任务列表
+
+### 第一轮：项目骨架与数据基础
+
+#### Task 1.1 - 项目初始化
+
+- **状态**：`pending`
+- **优先级**：`high`
+- **类型**：`feature`
+- **输出文件**：`index.html`、`css/style.css`、`js/app.js`、`api/chat.js`（空壳）
+- **内容要求**：
+  1. 创建项目目录结构：`css/`、`js/`、`api/`
+  2. HTML 骨架：三栏布局（CSV 上传区、对话区、图表渲染区）
+  3. CDN 引入 ECharts 5.x、Papa Parse
+  4. CSS 基础样式（响应式布局、区域划分）
+  5. `api/chat.js` 空壳占位
+
+#### Task 1.2 - CSV 解析与数据预处理
+
+- **状态**：`pending`
+- **优先级**：`high`
+- **类型**：`feature`
+- **输出文件**：`js/csv-parser.js`
+- **内容要求**：
+  1. 接入 Papa Parse，支持文件上传和拖拽上传
+  2. GBK 编码检测与转换（CDN 引入 encoding-japanese 库）
+  3. 提取 CSV 表头字段名，展示在 UI 中供用户参考
+  4. 数据预清洗：`/` 或空值→null、百分比字符串→数值、数字中的逗号→数值
+  5. 解析完成后保留全局数据对象 `window.csvData`，供后续模块使用
+
+---
+
+### 第二轮：Serverless 代理与 AI 通信
+
+#### Task 2.0 - Vercel 项目初始化与部署配置
+
+- **状态**：`pending`
+- **优先级**：`high`
+- **类型**：`feature`
+- **输出文件**：`vercel.json`、`package.json`
+- **内容要求**：
+  1. 创建 `vercel.json`，配置路由重写
+  2. 创建 `package.json`（本地 vercel dev 调试用）
+  3. 确认 `api/` 目录被 Vercel 识别为 Serverless Functions 根目录
+
+#### Task 2.1 - Vercel Serverless Function
+
+- **状态**：`pending`
+- **优先级**：`high`
+- **类型**：`feature`
+- **输出文件**：`api/chat.js`
+- **内容要求**：
+  1. 读取环境变量 `DEEPSEEK_API_KEY`
+  2. 接收前端 POST 请求（用户输入 + 字段信息）
+  3. 构建 DeepSeek API 请求体，转发请求
+  4. 返回 DeepSeek 响应给前端
+  5. 错误处理：API Key 缺失、网络超时、DeepSeek 返回错误
+
+#### Task 2.2 - 前端对话与通信模块
+
+- **状态**：`pending`
+- **优先级**：`high`
+- **类型**：`feature`
+- **输出文件**：`js/app.js`（增量修改）
+- **内容要求**：
+  1. 对话输入框 UI（文本输入 + 发送按钮 + 回车发送）
+  2. 消息展示区（用户消息 + AI 消息，区分样式）
+  3. fetch 封装：POST `/api/chat`（用户输入 + CSV 表头字段）→ 接收响应
+  4. JSON 容错解析：try-catch 直接 JSON.parse → 失败时正则提取 JSON 块 → 仍失败则提示用户
+  5. 加载状态（发送后显示"思考中..."）
+
+---
+
+### 第三轮：Prompt 工程与字段映射
+
+#### Task 3.1 - System Prompt 设计
+
+- **状态**：`pending`
+- **优先级**：`critical`
+- **类型**：`feature`
+- **输出文件**：`js/prompt-builder.js`
+- **内容要求**：
+  1. AI 角色定义：数据可视化专家
+  2. 动态注入 CSV 表头字段列表
+  3. JSON Schema 约束输出格式（chartType/title/xField/yField/labelField/sizeField/splitLine/explanation）
+  4. 图表类型选择规则：散点图（关系分析）、柱状图（对比）、折线图（趋势）、饼图（占比）
+  5. 约束条款：只输出 JSON，不输出其他内容
+  6. Prompt 调试：5 条测试输入各测 3 次，确认 JSON 合法率 ≥ 90%
+
+#### Task 3.2 - 字段模糊匹配
+
+- **状态**：`pending`
+- **优先级**：`high`
+- **类型**：`feature`
+- **输出文件**：`js/field-matcher.js`
+- **内容要求**：
+  1. 精确匹配：AI 返回字段名 === CSV 表头字段名
+  2. 去空格匹配：去除两端空格后比较
+  3. 模糊匹配：包含关系或相似度匹配（如"占比"匹配"使用量占比"）
+  4. 匹配失败处理：前端提示用户"AI 返回了无法识别的字段名，请重新描述需求"
+  5. 匹配成功后返回标准化字段名（使用 CSV 原始表头）
+
+---
+
+### 第四轮：图表渲染闭环
+
+#### Task 4.1 - 通用渲染引擎
+
+- **状态**：`pending`
+- **优先级**：`high`
+- **类型**：`feature`
+- **输出文件**：`js/chart-renderer.js`
+- **内容要求**：
+  1. `renderChart(configJSON, rawData)` 函数，配置驱动，不针对特定图表写死
+  2. 支持 4 种图表类型：scatter（散点图）、bar（柱状图）、line（折线图）、pie（饼图）
+  3. 根据 `chartType` 分发到对应的 option 构建逻辑
+  4. 数据映射：从 `rawData` 中按匹配后的字段名提取数据
+  5. 调用 `echarts.init` + `setOption` 渲染
+
+#### Task 4.2 - 端到端联调
+
+- **状态**：`pending`
+- **优先级**：`high`
+- **类型**：`feature`
+- **输出文件**：`js/app.js`（增量修改）
+- **内容要求**：
+  1. 串联所有模块：CSV 上传 → 字段提取 → 用户输入 → Prompt 构建 → AI 请求 → JSON 解析 → 字段匹配 → 图表渲染
+  2. 用原始 CSV 数据完整走一遍流程
+  3. 验证关键路径：占比和增速关系→散点图、成本对比→柱状图、占比分布→饼图
+
+#### Task 4.3 - 交互体验优化与错误恢复
+
+- **状态**：`pending`
+- **优先级**：`medium`
+- **类型**：`feature`
+- **输出文件**：`js/app.js`、`css/style.css`（增量修改）
+- **内容要求**：
+  1. Tooltip 完善：显示维度名称 + 数值
+  2. 图表自适应窗口大小（window.resize 监听）
+  3. 加载状态优化（骨架屏或加载动画）
+  4. 错误提示 UI（toast 形式，不打断操作）
+  5. 空数据状态（未上传 CSV 时引导用户上传）
+  6. 网络错误自动重试：超时或网络异常时自动重试 1 次，失败则 toast 提示
+  7. 对话状态恢复：解析失败时保留用户当前输入，提供"重新发送"按钮
+
+---
+
+### 第五轮：多轮对话
+
+#### Task 5.1 - 聊天历史管理
+
+- **状态**：`pending`
+- **优先级**：`medium`
+- **类型**：`feature`
+- **输出文件**：`js/chat-history.js`
+- **内容要求**：
+  1. 维护消息数组：`[{ role: "user" | "assistant", content: "..." }]`
+  2. 历史消息渲染到对话区（用户和 AI 消息区分样式）
+  3. 上下文窗口控制：保留最近 N 轮对话（建议 N=10）
+  4. 发送请求时携带历史消息，让 AI 理解上下文
+
+#### Task 5.2 - 图表动态更新
+
+- **状态**：`pending`
+- **优先级**：`medium`
+- **类型**：`feature`
+- **输出文件**：`js/app.js`（增量修改）
+- **内容要求**：
+  1. 多轮对话中 AI 根据历史生成新 JSON
+  2. 前端接收新 JSON 后更新当前图表（不是新增图表）
+  3. 图表切换动画（ECharts 自带过渡动画）
+  4. 保持 CSV 数据不变，只更换图表配置
+
+#### Task 5.3 - 整体打磨与验收
+
+- **状态**：`pending`
+- **优先级**：`low`
+- **类型**：`feature`
+- **输出文件**：无新文件，修改现有文件
+- **内容要求**：
+  1. 全链路回归测试：空 CSV、只有表头无数据、特殊字符、极端数值
+  2. 代码清理：移除 console.log、统一注释风格、检查变量命名
+  3. 最终验收：用原始 CSV 数据完整走完所有功能
+
+---
+
+## 执行说明
+
+1. 按任务编号顺序执行（Task 1.1 → 1.2 → 2.0 → 2.1 → 2.2 → 3.1 → 3.2 → 4.1 → 4.2 → 4.3 → 5.1 → 5.2 → 5.3）
+2. 每个任务执行前，先读取 AGENTS.md 确认当前所有任务的状态进度，确保不遗漏、不重复
+3. 每完成一个任务：
+   a. 将对应 Task 的状态更新为 `completed`（仅修改状态字段，不修改 AGENTS.md 其他内容）
+   b. 提交 git 到 `agent/dev` 分支
+4. 遇到阻塞时更新状态为 `blocked` 并说明阻塞原因
+5. 所有任务完成后等待用户指令执行归档流程
