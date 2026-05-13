@@ -1,0 +1,259 @@
+var ChartRenderer = (function () {
+  'use strict';
+
+  var chartInstance = null;
+
+  function render(config, rawData) {
+    if (!config || !config.chartType || !rawData) {
+      App.showToast('图表配置无效', 'error');
+      return;
+    }
+
+    showChartArea();
+
+    var container = document.getElementById('chart-area');
+    if (!container) return;
+
+    if (chartInstance) {
+      chartInstance.dispose();
+      chartInstance = null;
+    }
+
+    chartInstance = echarts.init(container);
+
+    var option;
+    switch (config.chartType) {
+      case 'scatter':
+        option = buildScatterOption(config, rawData);
+        break;
+      case 'bar':
+        option = buildBarOption(config, rawData);
+        break;
+      case 'line':
+        option = buildLineOption(config, rawData);
+        break;
+      case 'pie':
+        option = buildPieOption(config, rawData);
+        break;
+      default:
+        App.showToast('不支持的图表类型: ' + config.chartType, 'error');
+        return;
+    }
+
+    chartInstance.setOption(option, true);
+  }
+
+  function buildScatterOption(config, rawData) {
+    var data = [];
+    var xField = config.xField;
+    var yField = config.yField;
+    var labelField = config.labelField;
+    var sizeField = config.sizeField;
+
+    rawData.forEach(function (row) {
+      var x = row[xField];
+      var y = row[yField];
+      if (x === null || y === null) return;
+      var item = { value: [x, y] };
+      if (labelField && row[labelField] !== undefined) {
+        item.name = row[labelField];
+      }
+      if (sizeField && row[sizeField] !== null) {
+        item.symbolSize = Math.max(8, Math.min(60, row[sizeField] * 10));
+      }
+      data.push(item);
+    });
+
+    var option = {
+      title: { text: config.title || '', left: 'center' },
+      tooltip: {
+        trigger: 'item',
+        formatter: function (params) {
+          var result = '<strong>' + (params.name || '') + '</strong><br/>';
+          result += xField + ': ' + params.value[0] + '<br/>';
+          result += yField + ': ' + params.value[1];
+          if (sizeField && params.data && params.data.symbolSize) {
+            result += '<br/>' + sizeField + ': ' + rawData[params.dataIndex][sizeField];
+          }
+          return result;
+        }
+      },
+      xAxis: {
+        type: 'value',
+        name: xField || '',
+        nameLocation: 'center',
+        nameGap: 30
+      },
+      yAxis: {
+        type: 'value',
+        name: yField || '',
+        nameLocation: 'center',
+        nameGap: 40
+      },
+      series: [{
+        type: 'scatter',
+        data: data,
+        label: {
+          show: true,
+          formatter: function (params) {
+            return params.name || '';
+          },
+          position: 'top',
+          fontSize: 10
+        }
+      }]
+    };
+
+    if (config.splitLine) {
+      var markLines = [];
+      if (config.splitLine.x !== undefined) {
+        markLines.push({ xAxis: config.splitLine.x, lineStyle: { type: 'dashed', color: '#999' } });
+      }
+      if (config.splitLine.y !== undefined) {
+        markLines.push({ yAxis: config.splitLine.y, lineStyle: { type: 'dashed', color: '#999' } });
+      }
+      if (markLines.length > 0) {
+        option.series[0].markLine = { data: markLines };
+      }
+    }
+
+    return option;
+  }
+
+  function buildBarOption(config, rawData) {
+    var categories = [];
+    var values = [];
+    var xField = config.xField;
+    var yField = config.yField;
+    var labelField = config.labelField;
+
+    rawData.forEach(function (row) {
+      var val = row[yField];
+      if (val === null) return;
+      var label = labelField ? row[labelField] : row[xField];
+      categories.push(label || '');
+      values.push(val);
+    });
+
+    return {
+      title: { text: config.title || '', left: 'center' },
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' }
+      },
+      xAxis: {
+        type: 'category',
+        data: categories,
+        axisLabel: { rotate: 30, fontSize: 10 }
+      },
+      yAxis: {
+        type: 'value',
+        name: yField || ''
+      },
+      series: [{
+        type: 'bar',
+        data: values,
+        itemStyle: { color: '#4f46e5' },
+        label: {
+          show: true,
+          position: 'top',
+          fontSize: 10
+        }
+      }]
+    };
+  }
+
+  function buildLineOption(config, rawData) {
+    var categories = [];
+    var values = [];
+    var xField = config.xField;
+    var yField = config.yField;
+    var labelField = config.labelField;
+
+    rawData.forEach(function (row) {
+      var val = row[yField];
+      if (val === null) return;
+      var label = labelField ? row[labelField] : row[xField];
+      categories.push(label || '');
+      values.push(val);
+    });
+
+    return {
+      title: { text: config.title || '', left: 'center' },
+      tooltip: { trigger: 'axis' },
+      xAxis: {
+        type: 'category',
+        data: categories,
+        axisLabel: { rotate: 30, fontSize: 10 }
+      },
+      yAxis: {
+        type: 'value',
+        name: yField || ''
+      },
+      series: [{
+        type: 'line',
+        data: values,
+        smooth: true,
+        lineStyle: { color: '#4f46e5' },
+        itemStyle: { color: '#4f46e5' }
+      }]
+    };
+  }
+
+  function buildPieOption(config, rawData) {
+    var data = [];
+    var labelField = config.labelField;
+    var xField = config.xField;
+
+    rawData.forEach(function (row) {
+      var val = row[xField];
+      if (val === null) return;
+      var name = labelField ? row[labelField] : '';
+      data.push({ name: name, value: val });
+    });
+
+    return {
+      title: { text: config.title || '', left: 'center' },
+      tooltip: {
+        trigger: 'item',
+        formatter: '{b}: {c} ({d}%)'
+      },
+      legend: {
+        type: 'scroll',
+        orient: 'vertical',
+        right: 10,
+        top: 60,
+        bottom: 20,
+        textStyle: { fontSize: 11 }
+      },
+      series: [{
+        type: 'pie',
+        radius: ['20%', '60%'],
+        center: ['40%', '55%'],
+        data: data,
+        label: {
+          formatter: '{b}: {d}%',
+          fontSize: 11
+        }
+      }]
+    };
+  }
+
+  function showChartArea() {
+    var empty = document.getElementById('chart-empty');
+    var area = document.getElementById('chart-area');
+    if (empty) empty.classList.add('hidden');
+    if (area) area.classList.remove('hidden');
+  }
+
+  function resize() {
+    if (chartInstance) {
+      chartInstance.resize();
+    }
+  }
+
+  return {
+    render: render,
+    resize: resize
+  };
+})();
