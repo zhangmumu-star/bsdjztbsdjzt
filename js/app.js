@@ -97,9 +97,16 @@
       history = ChatHistory.getRecent(10);
     }
 
+    var sampleRows = window.csvData.data.slice(0, 5).map(function (row) {
+      var obj = {};
+      fields.forEach(function (f) { obj[f] = row[f]; });
+      return obj;
+    });
+
     var body = {
       message: userText,
       fields: fields,
+      sampleData: sampleRows,
       history: history
     };
 
