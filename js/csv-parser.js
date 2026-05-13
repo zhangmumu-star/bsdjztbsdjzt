@@ -5,28 +5,18 @@ var CsvParser = (function () {
     var reader = new FileReader();
     reader.onload = function (e) {
       var buffer = e.target.result;
-      var encoding = detectEncoding(buffer);
+      var uint8 = new Uint8Array(buffer);
+      var text;
 
-      if (encoding !== 'UTF8' && encoding !== 'ASCII') {
-        var uint8 = new Uint8Array(buffer);
-        var converted = Encoding.convert(uint8, {
-          to: 'UNICODE',
-          from: encoding,
-          type: 'string'
-        });
-        processCSV(converted, file);
-      } else {
-        var text = new TextDecoder('utf-8').decode(buffer);
-        processCSV(text, file);
+      try {
+        text = new TextDecoder('utf-8', { fatal: true }).decode(uint8);
+      } catch (err) {
+        text = new TextDecoder('gbk').decode(uint8);
       }
+
+      processCSV(text, file);
     };
     reader.readAsArrayBuffer(file);
-  }
-
-  function detectEncoding(buffer) {
-    var uint8 = new Uint8Array(buffer);
-    var detected = Encoding.detect(uint8);
-    return detected || 'UTF8';
   }
 
   function processCSV(text, file) {
