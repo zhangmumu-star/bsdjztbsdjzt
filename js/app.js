@@ -177,14 +177,14 @@
     chatInput.style.height = 'auto';
     lastFailedText = null;
 
-    var loadingEl = appendLoading();
+    var loadingEl = appendStreamPlaceholder();
     requestAIDirect(text, loadingEl, 0);
   }
 
-  function requestAIDirect(userText, loadingEl, retryCount) {
+  function requestAIDirect(userText, streamEl, retryCount) {
     var settings = loadSettings();
     if (!settings.apiKey) {
-      removeMessage(loadingEl);
+      removeMessage(streamEl);
       requestAI(userText, appendLoading(), retryCount);
       return;
     }
@@ -208,9 +208,11 @@
     var baseURL = settings.baseURL.replace(/\/+$/, '');
 
     var controller = new AbortController();
-    var timeout = setTimeout(function () {
+    var timeoutId = setTimeout(function () {
       controller.abort();
-    }, 60000);
+    }, 30000);
+
+    var bubble = streamEl.querySelector('.msg-bubble');
 
     fetch(baseURL + '/chat/completions', {
       method: 'POST',
@@ -222,12 +224,13 @@
         model: settings.model,
         messages: messages,
         temperature: 0.3,
-        max_tokens: 1024
+        max_tokens: 1024,
+        stream: true
       }),
       signal: controller.signal
     })
       .then(function (res) {
-        clearTimeout(timeout);
+        clearTimeout(timeoutId);
         if (!res.ok) {
           return res.json().then(function (errData) {
             var errMsg = 'API 请求失败: ' + res.status;
@@ -242,25 +245,54 @@
             throw new Error('API 请求失败: ' + res.status);
           });
         }
-        return res.json();
-      })
-      .then(function (data) {
-        removeMessage(loadingEl);
 
-        var reply = '';
-        if (data.choices && data.choices[0] && data.choices[0].message) {
-          reply = data.choices[0].message.content;
+        var fullText = '';
+        var decoder = new TextDecoder();
+        var reader = res.body.getReader();
+        streamEl.classList.remove('loading');
+
+        function readChunk() {
+          return reader.read().then(function (result) {
+            if (result.done) {
+              removeMessage(streamEl);
+              handleAIReply(fullText, userText);
+              return;
+            }
+
+            var chunk = decoder.decode(result.value, { stream: true });
+            var lines = chunk.split('\n');
+
+            for (var li = 0; li < lines.length; li++) {
+              var line = lines[li].trim();
+              if (!line || !line.startsWith('data:')) continue;
+              var dataStr = line.substring(5).trim();
+              if (dataStr === '[DONE]') continue;
+
+              try {
+                var parsed = JSON.parse(dataStr);
+                if (parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content) {
+                  fullText += parsed.choices[0].delta.content;
+                  bubble.textContent = fullText;
+                  chatMessages.scrollTop = chatMessages.scrollHeight;
+                }
+              } catch (e) {
+                // ignore partial JSON
+              }
+            }
+
+            return readChunk();
+          });
         }
 
-        handleAIReply(reply, userText);
+        return readChunk();
       })
       .catch(function (err) {
-        clearTimeout(timeout);
-        removeMessage(loadingEl);
+        clearTimeout(timeoutId);
+        removeMessage(streamEl);
 
         if (retryCount === 0) {
-          var retryLoading = appendLoading();
-          requestAIDirect(userText, retryLoading, 1);
+          var retryStreamEl = appendLoading();
+          requestAIDirect(userText, retryStreamEl, 1);
           return;
         }
 
@@ -270,9 +302,9 @@
           : err.message || '网络异常';
 
         var failEl = appendMessage('assistant', '');
-        var bubble = failEl.querySelector('.msg-bubble');
-        bubble.innerHTML = '<span>' + escapeHtml(errorMsg) + '</span><br><button class="retry-btn">重新发送</button>';
-        bubble.querySelector('.retry-btn').addEventListener('click', function () {
+        var failBubble = failEl.querySelector('.msg-bubble');
+        failBubble.innerHTML = '<span>' + escapeHtml(errorMsg) + '</span><br><button class="retry-btn">重新发送</button>';
+        failBubble.querySelector('.retry-btn').addEventListener('click', function () {
           removeMessage(failEl);
           if (lastFailedText) {
             var retryLoading2 = appendLoading();
@@ -449,6 +481,26 @@
   }
 
   function appendLoading() {
+    var msg = document.createElement('div');
+    msg.className = 'chat-msg assistant loading';
+
+    var label = document.createElement('div');
+    label.className = 'msg-label';
+    label.textContent = 'AI';
+
+    var bubble = document.createElement('div');
+    bubble.className = 'msg-bubble';
+    bubble.innerHTML = '<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span> 思考中';
+
+    msg.appendChild(label);
+    msg.appendChild(bubble);
+    chatMessages.appendChild(msg);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    return msg;
+  }
+
+  function appendStreamPlaceholder() {
     var msg = document.createElement('div');
     msg.className = 'chat-msg assistant loading';
 
