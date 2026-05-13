@@ -3,10 +3,13 @@ module.exports = function (req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  var apiKey = process.env.DEEPSEEK_API_KEY;
+  var apiKey = process.env.AI_API_KEY || process.env.DEEPSEEK_API_KEY;
   if (!apiKey) {
     return res.status(500).json({ error: 'API Key 未配置' });
   }
+
+  var baseUrl = (process.env.AI_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
+  var model = process.env.AI_MODEL || 'deepseek-chat';
 
   var body = req.body;
   if (!body || !body.message) {
@@ -32,14 +35,14 @@ module.exports = function (req, res) {
     controller.abort();
   }, 60000);
 
-  fetch('https://api.deepseek.com/chat/completions', {
+  fetch(baseUrl + '/chat/completions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ' + apiKey
     },
     body: JSON.stringify({
-      model: 'deepseek-chat',
+      model: model,
       messages: messages,
       temperature: 0.3,
       max_tokens: 1024
