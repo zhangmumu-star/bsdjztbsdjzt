@@ -36,6 +36,8 @@
       </div>
     </aside>
 
+    <div class="resize-handle" id="resize-handle-left" title="拖拽调整宽度"></div>
+
     <main id="chat-panel">
       <div class="panel-header">
         <h2>对话分析</h2>
@@ -52,9 +54,40 @@
       </div>
     </main>
 
+    <div class="resize-handle" id="resize-handle-right" title="拖拽调整宽度"></div>
+
     <section id="chart-panel">
       <div class="panel-header">
         <h2>图表展示</h2>
+        <div id="chart-toolbar" class="hidden">
+          <div class="toolbar-group">
+            <button class="toolbar-btn size-preset active" data-ratio="auto" title="自适应">自适应</button>
+            <button class="toolbar-btn size-preset" data-ratio="16:9" title="16:9">16:9</button>
+            <button class="toolbar-btn size-preset" data-ratio="4:3" title="4:3">4:3</button>
+            <button class="toolbar-btn size-preset" data-ratio="1:1" title="1:1">1:1</button>
+          </div>
+          <div class="toolbar-group">
+            <input type="number" id="chart-width-input" class="size-input" placeholder="宽" min="200" max="4000">
+            <span class="size-x">&times;</span>
+            <input type="number" id="chart-height-input" class="size-input" placeholder="高" min="200" max="4000">
+            <button class="toolbar-btn" id="apply-size-btn" title="应用尺寸">应用</button>
+          </div>
+          <div class="toolbar-group">
+            <select id="chart-dpi-select" class="dpi-select" title="导出清晰度">
+              <option value="1">1x</option>
+              <option value="2" selected>2x</option>
+              <option value="3">3x</option>
+            </select>
+            <button class="toolbar-btn export-btn" id="export-chart-btn" title="导出 PNG">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              导出
+            </button>
+          </div>
+        </div>
       </div>
       <div id="chart-container">
         <div id="chart-empty">

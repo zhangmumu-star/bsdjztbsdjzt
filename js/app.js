@@ -385,11 +385,28 @@
       });
   }
 
+  var lastChartConfig = null;
+
   function handleAIReply(reply, userText) {
     var fields = window.csvData.fields || [];
 
     var config = parseAIResponse(reply);
     if (!config) {
+      showParseFailure(userText, 'AI 返回了无法识别的格式，请重新描述需求。');
+      return;
+    }
+
+    if (typeof ChatHistory !== 'undefined') {
+      ChatHistory.add('user', userText);
+      ChatHistory.add('assistant', JSON.stringify(config));
+    }
+
+    if (!config.chartType && config.explanation) {
+      appendMessage('assistant', config.explanation);
+      return;
+    }
+
+    if (!config.chartType) {
       showParseFailure(userText, 'AI 返回了无法识别的格式，请重新描述需求。');
       return;
     }
@@ -403,18 +420,54 @@
       config = matchResult.config;
     }
 
-    if (typeof ChatHistory !== 'undefined') {
-      ChatHistory.add('user', userText);
-      ChatHistory.add('assistant', JSON.stringify(config));
-    }
-
     if (config.explanation) {
       appendMessage('assistant', config.explanation);
     }
 
     if (typeof ChartRenderer !== 'undefined') {
-      ChartRenderer.render(config, window.csvData.data);
+      if (lastChartConfig && lastChartConfig.chartType === config.chartType && isStyleOnlyUpdate(config)) {
+        var merged = deepMerge(lastChartConfig, config);
+        lastChartConfig = merged;
+        window.lastChartConfig = merged;
+        ChartRenderer.update(merged, window.csvData.data);
+      } else {
+        lastChartConfig = config;
+        window.lastChartConfig = config;
+        ChartRenderer.render(config, window.csvData.data);
+      }
     }
+  }
+
+  function isStyleOnlyUpdate(config) {
+    if (!lastChartConfig) return false;
+    if (config.xField && config.xField !== lastChartConfig.xField) return false;
+    if (config.yField && config.yField !== lastChartConfig.yField) return false;
+    if (config.labelField && config.labelField !== lastChartConfig.labelField) return false;
+    if (config.sizeField && config.sizeField !== lastChartConfig.sizeField) return false;
+    if (config.title && config.title !== lastChartConfig.title) return false;
+    return true;
+  }
+
+  function deepMerge(target, source) {
+    var result = {};
+    var keys = Object.keys(target).concat(Object.keys(source));
+    var seen = {};
+    keys.forEach(function (key) {
+      if (seen[key]) return;
+      seen[key] = true;
+      if (source[key] !== undefined && typeof source[key] === 'object' && source[key] !== null && !Array.isArray(source[key])) {
+        if (typeof target[key] === 'object' && target[key] !== null && !Array.isArray(target[key])) {
+          result[key] = deepMerge(target[key], source[key]);
+        } else {
+          result[key] = source[key];
+        }
+      } else if (source[key] !== undefined) {
+        result[key] = source[key];
+      } else {
+        result[key] = target[key];
+      }
+    });
+    return result;
   }
 
   function showParseFailure(userText, message) {
