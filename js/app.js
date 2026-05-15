@@ -413,6 +413,15 @@
       return;
     }
 
+    if (lastChartConfig) {
+      if (!config.xField) config.xField = lastChartConfig.xField;
+      if (!config.yField) config.yField = lastChartConfig.yField;
+      if (!config.labelField) config.labelField = lastChartConfig.labelField;
+      if (!config.sizeField && lastChartConfig.sizeField) config.sizeField = lastChartConfig.sizeField;
+      if (!config.title) config.title = lastChartConfig.title;
+      if (config.splitLine === undefined && lastChartConfig.splitLine) config.splitLine = lastChartConfig.splitLine;
+    }
+
     if (typeof FieldMatcher !== 'undefined') {
       var matchResult = FieldMatcher.matchFields(config, fields);
       if (!matchResult.success) {
