@@ -215,23 +215,9 @@
     }, 90000);
 
     var bubble = streamEl.querySelector('.msg-bubble');
-    var modelLower = (settings.model || '').toLowerCase();
-    var isReasoner = modelLower.indexOf('reasoner') !== -1 || modelLower.indexOf('r1') !== -1;
     var reasoningEl = null;
-
-    if (isReasoner) {
-      streamEl.classList.remove('loading');
-      reasoningEl = document.createElement('div');
-      reasoningEl.className = 'reasoning-block';
-      reasoningEl.innerHTML = '<div class="reasoning-toggle">AI 思考中...</div><div class="reasoning-content"></div>';
-      bubble.parentNode.insertBefore(reasoningEl, bubble);
-      bubble.style.display = 'none';
-      var toggleEl = reasoningEl.querySelector('.reasoning-toggle');
-      toggleEl.addEventListener('click', function () {
-        var content = reasoningEl.querySelector('.reasoning-content');
-        content.style.display = content.style.display === 'none' ? 'block' : 'none';
-      });
-    }
+    var reasoningText = '';
+    var hasReasoning = false;
 
     fetch(baseURL + '/chat/completions', {
       method: 'POST',
@@ -242,7 +228,7 @@
       body: JSON.stringify({
         model: settings.model,
         messages: messages,
-        temperature: isReasoner ? undefined : 0.3,
+        temperature: 0.3,
         max_tokens: 8192,
         stream: true
       }),
@@ -274,7 +260,7 @@
         function readChunk() {
           return reader.read().then(function (result) {
             if (result.done) {
-              if (isReasoner && reasoningEl) {
+              if (hasReasoning && reasoningEl) {
                 var toggleEl = reasoningEl.querySelector('.reasoning-toggle');
                 if (reasoningText.length > 0) {
                   toggleEl.textContent = '思考过程（点击展开/折叠）';
@@ -303,20 +289,30 @@
                 if (parsed.choices && parsed.choices[0] && parsed.choices[0].delta) {
                   var delta = parsed.choices[0].delta;
 
-                  if (delta.reasoning_content && isReasoner) {
-                    reasoningText += delta.reasoning_content;
-                    if (reasoningEl) {
-                      var rContent = reasoningEl.querySelector('.reasoning-content');
-                      rContent.textContent = reasoningText;
-                      chatMessages.scrollTop = chatMessages.scrollHeight;
+                  if (delta.reasoning_content) {
+                    if (!hasReasoning) {
+                      hasReasoning = true;
+                      streamEl.classList.remove('loading');
+                      reasoningEl = document.createElement('div');
+                      reasoningEl.className = 'reasoning-block';
+                      reasoningEl.innerHTML = '<div class="reasoning-toggle">AI 思考中...</div><div class="reasoning-content"></div>';
+                      bubble.parentNode.insertBefore(reasoningEl, bubble);
+                      bubble.style.display = 'none';
+                      reasoningEl.querySelector('.reasoning-toggle').addEventListener('click', function () {
+                        var c = reasoningEl.querySelector('.reasoning-content');
+                        c.style.display = c.style.display === 'none' ? 'block' : 'none';
+                      });
                     }
+                    reasoningText += delta.reasoning_content;
+                    reasoningEl.querySelector('.reasoning-content').textContent = reasoningText;
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
                   }
 
                   if (delta.content) {
-                    fullText += delta.content;
-                    if (isReasoner) {
+                    if (hasReasoning && bubble.style.display === 'none') {
                       bubble.style.display = '';
                     }
+                    fullText += delta.content;
                     bubble.textContent = fullText;
                     chatMessages.scrollTop = chatMessages.scrollHeight;
                   }
