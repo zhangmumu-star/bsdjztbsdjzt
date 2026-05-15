@@ -3,6 +3,38 @@ var ChartRenderer = (function () {
 
   var chartInstance = null;
 
+  var STYLE_DEFAULTS = {
+    grid: { left: 60, right: 40, top: 60, bottom: 60 },
+    xAxis: { min: null, max: null, nameGap: 30 },
+    yAxis: { min: null, max: null, nameGap: 40 },
+    label: { show: true, fontSize: 10, distance: 5, hideOverlap: true, color: null },
+    bubbleSize: { min: 8, max: 60 },
+    color: null,
+    splitLineStyle: { type: 'dashed', color: '#999', width: 1 },
+    highlightItems: []
+  };
+
+  function mergeStyle(config) {
+    var style = config.style || {};
+    var result = {};
+    Object.keys(STYLE_DEFAULTS).forEach(function (key) {
+      if (typeof STYLE_DEFAULTS[key] === 'object' && !Array.isArray(STYLE_DEFAULTS[key])) {
+        result[key] = Object.assign({}, STYLE_DEFAULTS[key], style[key] || {});
+      } else {
+        result[key] = style[key] !== undefined ? style[key] : STYLE_DEFAULTS[key];
+      }
+    });
+    return result;
+  }
+
+  function buildHighlightMap(items) {
+    var map = {};
+    (items || []).forEach(function (h) {
+      if (h.name) map[h.name] = h;
+    });
+    return map;
+  }
+
   function render(config, rawData) {
     if (!config || !config.chartType || !rawData) {
       App.showToast('图表配置无效', 'error');
@@ -21,58 +53,71 @@ var ChartRenderer = (function () {
 
     chartInstance = echarts.init(container);
 
-    var option;
-    switch (config.chartType) {
-      case 'scatter':
-        option = buildScatterOption(config, rawData);
-        break;
-      case 'bar':
-        option = buildBarOption(config, rawData);
-        break;
-      case 'line':
-        option = buildLineOption(config, rawData);
-        break;
-      case 'pie':
-        option = buildPieOption(config, rawData);
-        break;
-      default:
-        App.showToast('不支持的图表类型: ' + config.chartType, 'error');
-        return;
+    var option = buildOption(config, rawData);
+    if (option) {
+      chartInstance.setOption(option, true);
     }
-
-    chartInstance.setOption(option, true);
 
     if (typeof App !== 'undefined' && App.showToolbar) {
       App.showToolbar();
     }
   }
 
+  function update(config, rawData) {
+    if (!chartInstance || !config) return;
+
+    var option = buildOption(config, rawData);
+    if (option) {
+      chartInstance.setOption(option);
+    }
+  }
+
+  function buildOption(config, rawData) {
+    switch (config.chartType) {
+      case 'scatter': return buildScatterOption(config, rawData);
+      case 'bar': return buildBarOption(config, rawData);
+      case 'line': return buildLineOption(config, rawData);
+      case 'pie': return buildPieOption(config, rawData);
+      default:
+        App.showToast('不支持的图表类型: ' + config.chartType, 'error');
+        return null;
+    }
+  }
+
   function buildScatterOption(config, rawData) {
+    var s = mergeStyle(config);
     var data = [];
     var validRows = [];
     var xField = config.xField;
     var yField = config.yField;
     var labelField = config.labelField;
     var sizeField = config.sizeField;
+    var highlightMap = buildHighlightMap(s.highlightItems);
 
-    var positions = ['top', 'bottom', 'right', 'left'];
-
-    rawData.forEach(function (row, index) {
+    rawData.forEach(function (row) {
       var x = row[xField];
       var y = row[yField];
       if (x === null || y === null) return;
-      var item = {
-        value: [x, y],
-        label: {
-          position: positions[index % positions.length]
-        }
-      };
-      if (labelField && row[labelField] !== undefined) {
-        item.name = row[labelField];
-      }
+      var name = labelField ? row[labelField] : '';
+      var item = { value: [x, y], name: name || '' };
+
       if (sizeField && row[sizeField] !== null && row[sizeField] !== undefined) {
-        item.symbolSize = Math.max(8, Math.min(60, row[sizeField] * 10));
+        item.symbolSize = Math.max(s.bubbleSize.min, Math.min(s.bubbleSize.max, row[sizeField] * 10));
       }
+
+      var hl = highlightMap[name];
+      if (hl) {
+        if (hl.color) {
+          item.itemStyle = { color: hl.color };
+        }
+        if (hl.symbolSize) {
+          item.symbolSize = hl.symbolSize;
+        }
+        item.label = {};
+        if (hl.labelPosition) item.label.position = hl.labelPosition;
+        if (hl.labelColor) item.label.color = hl.labelColor;
+      }
+
       data.push(item);
       validRows.push(row);
     });
@@ -92,60 +137,59 @@ var ChartRenderer = (function () {
         }
       },
       grid: {
-        left: 60,
-        right: 40,
-        top: 60,
-        bottom: 60
+        left: s.grid.left,
+        right: s.grid.right,
+        top: s.grid.top,
+        bottom: s.grid.bottom
       },
       xAxis: {
         type: 'value',
         name: xField || '',
         nameLocation: 'center',
-        nameGap: 30
+        nameGap: s.xAxis.nameGap,
+        min: s.xAxis.min,
+        max: s.xAxis.max
       },
       yAxis: {
         type: 'value',
         name: yField || '',
         nameLocation: 'center',
-        nameGap: 40
+        nameGap: s.yAxis.nameGap,
+        min: s.yAxis.min,
+        max: s.yAxis.max
       },
       series: [{
         type: 'scatter',
         data: data,
         label: {
-          show: true,
-          formatter: function (params) {
-            return params.name || '';
-          },
-          fontSize: 10,
-          distance: 5
+          show: s.label.show,
+          formatter: function (params) { return params.name || ''; },
+          fontSize: s.label.fontSize,
+          distance: s.label.distance,
+          color: s.label.color || undefined
         },
         labelLine: {
           show: true,
           length: 5,
           length2: 3,
-          lineStyle: {
-            color: '#999',
-            width: 1
-          }
+          lineStyle: { color: '#999', width: 1 }
         },
-        emphasis: {
-          focus: 'series'
-        }
+        emphasis: { focus: 'series' },
+        itemStyle: s.color ? { color: s.color } : undefined
       }],
       labelLayout: {
         moveOverlap: 'shiftY',
-        hideOverlap: true
+        hideOverlap: s.label.hideOverlap
       }
     };
 
     if (config.splitLine) {
       var markLines = [];
       if (config.splitLine.x !== undefined) {
-        markLines.push({ xAxis: config.splitLine.x, lineStyle: { type: 'dashed', color: '#999' } });
+        markLines.push({ xAxis: config.splitLine.x, lineStyle: { type: s.splitLineStyle.type, color: s.splitLineStyle.color, width: s.splitLineStyle.width } });
       }
       if (config.splitLine.y !== undefined) {
-        markLines.push({ yAxis: config.splitLine.y, lineStyle: { type: 'dashed', color: '#999' } });
+        markLines.push({ yAxis: config.splitLine.y, lineStyle: { type: s.splitLineStyle.type, color: s.splitLineStyle.color, width: s.splitLineStyle.width } });
       }
       if (markLines.length > 0) {
         option.series[0].markLine = { data: markLines };
@@ -156,11 +200,14 @@ var ChartRenderer = (function () {
   }
 
   function buildBarOption(config, rawData) {
+    var s = mergeStyle(config);
     var categories = [];
     var values = [];
+    var itemStyles = [];
     var xField = config.xField;
     var yField = config.yField;
     var labelField = config.labelField;
+    var highlightMap = buildHighlightMap(s.highlightItems);
 
     rawData.forEach(function (row) {
       var val = row[yField];
@@ -168,7 +215,16 @@ var ChartRenderer = (function () {
       var label = labelField ? row[labelField] : row[xField];
       categories.push(label || '');
       values.push(val);
+
+      var hl = highlightMap[label];
+      if (hl && hl.color) {
+        itemStyles.push({ value: val, itemStyle: { color: hl.color } });
+      } else {
+        itemStyles.push(val);
+      }
     });
+
+    var seriesData = itemStyles.some(function (d) { return typeof d === 'object'; }) ? itemStyles : values;
 
     return {
       title: { text: config.title || '', left: 'center' },
@@ -176,6 +232,12 @@ var ChartRenderer = (function () {
         trigger: 'axis',
         axisPointer: { type: 'shadow' }
       },
+      grid: {
+        left: s.grid.left,
+        right: s.grid.right,
+        top: s.grid.top,
+        bottom: s.grid.bottom
+      },
       xAxis: {
         type: 'category',
         data: categories,
@@ -183,39 +245,63 @@ var ChartRenderer = (function () {
       },
       yAxis: {
         type: 'value',
-        name: yField || ''
+        name: yField || '',
+        nameGap: s.yAxis.nameGap,
+        min: s.yAxis.min,
+        max: s.yAxis.max
       },
       series: [{
         type: 'bar',
-        data: values,
-        itemStyle: { color: '#4f46e5' },
+        data: seriesData,
+        itemStyle: s.color ? { color: s.color } : { color: '#4f46e5' },
         label: {
-          show: true,
+          show: s.label.show,
           position: 'top',
-          fontSize: 10
+          fontSize: s.label.fontSize,
+          color: s.label.color || undefined
         }
       }]
     };
   }
 
   function buildLineOption(config, rawData) {
+    var s = mergeStyle(config);
     var categories = [];
     var values = [];
     var xField = config.xField;
     var yField = config.yField;
     var labelField = config.labelField;
+    var highlightMap = buildHighlightMap(s.highlightItems);
+    var pointStyles = [];
 
     rawData.forEach(function (row) {
       var val = row[yField];
       if (val === null) return;
       var label = labelField ? row[labelField] : row[xField];
       categories.push(label || '');
-      values.push(val);
+
+      var hl = highlightMap[label];
+      if (hl) {
+        var pt = { value: val };
+        if (hl.color) pt.itemStyle = { color: hl.color };
+        if (hl.symbolSize) pt.symbolSize = hl.symbolSize;
+        pointStyles.push(pt);
+      } else {
+        pointStyles.push(val);
+      }
     });
+
+    var hasObj = pointStyles.some(function (d) { return typeof d === 'object'; });
 
     return {
       title: { text: config.title || '', left: 'center' },
       tooltip: { trigger: 'axis' },
+      grid: {
+        left: s.grid.left,
+        right: s.grid.right,
+        top: s.grid.top,
+        bottom: s.grid.bottom
+      },
       xAxis: {
         type: 'category',
         data: categories,
@@ -223,31 +309,47 @@ var ChartRenderer = (function () {
       },
       yAxis: {
         type: 'value',
-        name: yField || ''
+        name: yField || '',
+        nameGap: s.yAxis.nameGap,
+        min: s.yAxis.min,
+        max: s.yAxis.max
       },
       series: [{
         type: 'line',
-        data: values,
+        data: hasObj ? pointStyles : values,
         smooth: true,
-        lineStyle: { color: '#4f46e5' },
-        itemStyle: { color: '#4f46e5' }
+        lineStyle: { color: s.color || '#4f46e5' },
+        itemStyle: { color: s.color || '#4f46e5' },
+        label: {
+          show: s.label.show,
+          fontSize: s.label.fontSize,
+          color: s.label.color || undefined
+        }
       }]
     };
   }
 
   function buildPieOption(config, rawData) {
+    var s = mergeStyle(config);
     var data = [];
     var labelField = config.labelField;
     var xField = config.xField;
+    var highlightMap = buildHighlightMap(s.highlightItems);
 
     rawData.forEach(function (row) {
       var val = row[xField];
       if (val === null) return;
       var name = labelField ? row[labelField] : '';
-      data.push({ name: name, value: val });
+      var item = { name: name, value: val };
+
+      var hl = highlightMap[name];
+      if (hl && hl.color) {
+        item.itemStyle = { color: hl.color };
+      }
+      data.push(item);
     });
 
-    return {
+    var option = {
       title: { text: config.title || '', left: 'center' },
       tooltip: {
         trigger: 'item',
@@ -256,7 +358,7 @@ var ChartRenderer = (function () {
       legend: {
         type: 'scroll',
         orient: 'vertical',
-        right: 10,
+        right: s.grid.right,
         top: 60,
         bottom: 20,
         textStyle: { fontSize: 11 }
@@ -268,10 +370,17 @@ var ChartRenderer = (function () {
         data: data,
         label: {
           formatter: '{b}: {d}%',
-          fontSize: 11
+          fontSize: s.label.fontSize,
+          color: s.label.color || undefined
         }
       }]
     };
+
+    if (s.color && Array.isArray(s.color)) {
+      option.color = s.color;
+    }
+
+    return option;
   }
 
   function showChartArea() {
@@ -301,6 +410,7 @@ var ChartRenderer = (function () {
 
   return {
     render: render,
+    update: update,
     resize: resize,
     getChartInstance: getChartInstance
   };
