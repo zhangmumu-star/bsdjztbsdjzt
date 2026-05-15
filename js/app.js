@@ -212,9 +212,25 @@
     var controller = new AbortController();
     var timeoutId = setTimeout(function () {
       controller.abort();
-    }, 30000);
+    }, 90000);
 
     var bubble = streamEl.querySelector('.msg-bubble');
+    var isReasoner = settings.model && settings.model.toLowerCase().indexOf('reasoner') !== -1;
+    var reasoningEl = null;
+
+    if (isReasoner) {
+      streamEl.classList.remove('loading');
+      reasoningEl = document.createElement('div');
+      reasoningEl.className = 'reasoning-block';
+      reasoningEl.innerHTML = '<div class="reasoning-toggle">AI 思考中...</div><div class="reasoning-content"></div>';
+      bubble.parentNode.insertBefore(reasoningEl, bubble);
+      bubble.style.display = 'none';
+      var toggleEl = reasoningEl.querySelector('.reasoning-toggle');
+      toggleEl.addEventListener('click', function () {
+        var content = reasoningEl.querySelector('.reasoning-content');
+        content.style.display = content.style.display === 'none' ? 'block' : 'none';
+      });
+    }
 
     fetch(baseURL + '/chat/completions', {
       method: 'POST',
@@ -225,8 +241,8 @@
       body: JSON.stringify({
         model: settings.model,
         messages: messages,
-        temperature: 0.3,
-        max_tokens: 1024,
+        temperature: isReasoner ? undefined : 0.3,
+        max_tokens: 8192,
         stream: true
       }),
       signal: controller.signal
@@ -249,6 +265,7 @@
         }
 
         var fullText = '';
+        var reasoningText = '';
         var decoder = new TextDecoder();
         var reader = res.body.getReader();
         streamEl.classList.remove('loading');
@@ -256,6 +273,16 @@
         function readChunk() {
           return reader.read().then(function (result) {
             if (result.done) {
+              if (isReasoner && reasoningEl) {
+                var toggleEl = reasoningEl.querySelector('.reasoning-toggle');
+                if (reasoningText.length > 0) {
+                  toggleEl.textContent = '思考过程（点击展开/折叠）';
+                  reasoningEl.querySelector('.reasoning-content').style.display = 'none';
+                } else {
+                  reasoningEl.style.display = 'none';
+                }
+                bubble.style.display = '';
+              }
               removeMessage(streamEl);
               handleAIReply(fullText, userText);
               return;
@@ -272,10 +299,26 @@
 
               try {
                 var parsed = JSON.parse(dataStr);
-                if (parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content) {
-                  fullText += parsed.choices[0].delta.content;
-                  bubble.textContent = fullText;
-                  chatMessages.scrollTop = chatMessages.scrollHeight;
+                if (parsed.choices && parsed.choices[0] && parsed.choices[0].delta) {
+                  var delta = parsed.choices[0].delta;
+
+                  if (delta.reasoning_content && isReasoner) {
+                    reasoningText += delta.reasoning_content;
+                    if (reasoningEl) {
+                      var rContent = reasoningEl.querySelector('.reasoning-content');
+                      rContent.textContent = reasoningText;
+                      chatMessages.scrollTop = chatMessages.scrollHeight;
+                    }
+                  }
+
+                  if (delta.content) {
+                    fullText += delta.content;
+                    if (isReasoner) {
+                      bubble.style.display = '';
+                    }
+                    bubble.textContent = fullText;
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                  }
                 }
               } catch (e) {
                 // ignore partial JSON
