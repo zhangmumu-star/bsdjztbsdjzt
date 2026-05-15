@@ -84,6 +84,26 @@ var ChartRenderer = (function () {
     }
   }
 
+  function calcSizeScale(rawData, sizeField, minSize, maxSize) {
+    if (!sizeField) return null;
+    var vals = [];
+    rawData.forEach(function (row) {
+      var v = row[sizeField];
+      if (v !== null && v !== undefined && !isNaN(v)) vals.push(v);
+    });
+    if (vals.length === 0) return null;
+    var dataMin = Math.min.apply(null, vals);
+    var dataMax = Math.max.apply(null, vals);
+    var range = dataMax - dataMin;
+    if (range === 0) return { dataMin: dataMin, dataMax: dataMax, range: 1 };
+    return { dataMin: dataMin, dataMax: dataMax, range: range };
+  }
+
+  function mapBubbleSize(value, scale, minSize, maxSize) {
+    if (!scale) return minSize;
+    return Math.round(minSize + (value - scale.dataMin) / scale.range * (maxSize - minSize));
+  }
+
   function buildScatterOption(config, rawData) {
     var s = mergeStyle(config);
     var data = [];
@@ -94,6 +114,7 @@ var ChartRenderer = (function () {
     var sizeField = config.sizeField;
     var positions = ['top', 'bottom', 'right', 'left'];
     var highlightMap = buildHighlightMap(s.highlightItems);
+    var sizeScale = calcSizeScale(rawData, sizeField, s.bubbleSize.min, s.bubbleSize.max);
     var idx = 0;
 
     rawData.forEach(function (row) {
@@ -103,8 +124,8 @@ var ChartRenderer = (function () {
       var name = labelField ? row[labelField] : '';
       var item = { value: [x, y], name: name || '' };
 
-      if (sizeField && row[sizeField] !== null && row[sizeField] !== undefined) {
-        item.symbolSize = Math.max(s.bubbleSize.min, Math.min(s.bubbleSize.max, row[sizeField] * 10));
+      if (sizeField && row[sizeField] !== null && row[sizeField] !== undefined && !isNaN(row[sizeField])) {
+        item.symbolSize = mapBubbleSize(row[sizeField], sizeScale, s.bubbleSize.min, s.bubbleSize.max);
       }
 
       var hl = highlightMap[name];
