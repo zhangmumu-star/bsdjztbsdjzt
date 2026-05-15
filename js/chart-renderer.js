@@ -4,9 +4,9 @@ var ChartRenderer = (function () {
   var chartInstance = null;
 
   var STYLE_DEFAULTS = {
-    grid: { left: 60, right: 40, top: 60, bottom: 60 },
-    xAxis: { min: null, max: null, nameGap: 30 },
-    yAxis: { min: null, max: null, nameGap: 40 },
+    grid: { left: 80, right: 60, top: 60, bottom: 70 },
+    xAxis: { min: null, max: null, nameGap: 35 },
+    yAxis: { min: null, max: null, nameGap: 50 },
     label: { show: true, fontSize: 10, distance: 5, hideOverlap: true, color: null },
     bubbleSize: { min: 8, max: 60 },
     color: null,
@@ -127,9 +127,16 @@ var ChartRenderer = (function () {
     });
 
     var option = {
-      title: { text: config.title || '', left: 'center' },
+      title: {
+        text: config.title || '',
+        left: 'center',
+        textStyle: { fontSize: 15, fontWeight: 600, color: '#333' }
+      },
       tooltip: {
         trigger: 'item',
+        backgroundColor: 'rgba(255,255,255,0.96)',
+        borderColor: '#e0e0e0',
+        textStyle: { color: '#333', fontSize: 12 },
         formatter: function (params) {
           var result = '<strong>' + (params.name || '') + '</strong><br/>';
           result += xField + ': ' + params.value[0] + '<br/>';
@@ -144,23 +151,34 @@ var ChartRenderer = (function () {
         left: s.grid.left,
         right: s.grid.right,
         top: s.grid.top,
-        bottom: s.grid.bottom
+        bottom: s.grid.bottom,
+        containLabel: true
       },
       xAxis: {
         type: 'value',
         name: xField || '',
         nameLocation: 'center',
         nameGap: s.xAxis.nameGap,
+        nameTextStyle: { fontSize: 12, color: '#333' },
         min: s.xAxis.min,
-        max: s.xAxis.max
+        max: s.xAxis.max,
+        axisLine: { lineStyle: { color: '#ccc' } },
+        axisTick: { lineStyle: { color: '#ccc' } },
+        axisLabel: { color: '#666', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#eee', type: 'dashed' } }
       },
       yAxis: {
         type: 'value',
         name: yField || '',
         nameLocation: 'center',
         nameGap: s.yAxis.nameGap,
+        nameTextStyle: { fontSize: 12, color: '#333' },
         min: s.yAxis.min,
-        max: s.yAxis.max
+        max: s.yAxis.max,
+        axisLine: { lineStyle: { color: '#ccc' } },
+        axisTick: { lineStyle: { color: '#ccc' } },
+        axisLabel: { color: '#666', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#eee', type: 'dashed' } }
       },
       series: [{
         type: 'scatter',
@@ -231,38 +249,60 @@ var ChartRenderer = (function () {
     var seriesData = itemStyles.some(function (d) { return typeof d === 'object'; }) ? itemStyles : values;
 
     return {
-      title: { text: config.title || '', left: 'center' },
+      title: {
+        text: config.title || '',
+        left: 'center',
+        textStyle: { fontSize: 15, fontWeight: 600, color: '#333' }
+      },
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'shadow' }
+        axisPointer: { type: 'shadow' },
+        backgroundColor: 'rgba(255,255,255,0.96)',
+        borderColor: '#e0e0e0',
+        textStyle: { color: '#333', fontSize: 12 }
       },
       grid: {
         left: s.grid.left,
         right: s.grid.right,
         top: s.grid.top,
-        bottom: s.grid.bottom
+        bottom: s.grid.bottom,
+        containLabel: true
       },
       xAxis: {
         type: 'category',
         data: categories,
-        axisLabel: { rotate: 30, fontSize: 10 }
+        axisLine: { lineStyle: { color: '#ccc' } },
+        axisTick: { lineStyle: { color: '#ccc' } },
+        axisLabel: { rotate: 30, fontSize: 10, color: '#666', interval: 0 }
       },
       yAxis: {
         type: 'value',
         name: yField || '',
         nameGap: s.yAxis.nameGap,
+        nameTextStyle: { fontSize: 12, color: '#333' },
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: '#666', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#eee', type: 'dashed' } },
         min: s.yAxis.min,
         max: s.yAxis.max
       },
       series: [{
         type: 'bar',
         data: seriesData,
-        itemStyle: s.color ? { color: s.color } : { color: '#4f46e5' },
+        barMaxWidth: 40,
+        itemStyle: s.color ? { color: s.color } : {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#6366f1' },
+            { offset: 1, color: '#4f46e5' }
+          ]),
+          borderRadius: [3, 3, 0, 0]
+        },
         label: {
           show: s.label.show,
           position: 'top',
           fontSize: s.label.fontSize,
-          color: s.label.color || undefined
+          color: s.label.color || '#666'
         }
       }]
     };
@@ -298,36 +338,62 @@ var ChartRenderer = (function () {
     var hasObj = pointStyles.some(function (d) { return typeof d === 'object'; });
 
     return {
-      title: { text: config.title || '', left: 'center' },
-      tooltip: { trigger: 'axis' },
+      title: {
+        text: config.title || '',
+        left: 'center',
+        textStyle: { fontSize: 15, fontWeight: 600, color: '#333' }
+      },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(255,255,255,0.96)',
+        borderColor: '#e0e0e0',
+        textStyle: { color: '#333', fontSize: 12 }
+      },
       grid: {
         left: s.grid.left,
         right: s.grid.right,
         top: s.grid.top,
-        bottom: s.grid.bottom
+        bottom: s.grid.bottom,
+        containLabel: true
       },
       xAxis: {
         type: 'category',
         data: categories,
-        axisLabel: { rotate: 30, fontSize: 10 }
+        axisLine: { lineStyle: { color: '#ccc' } },
+        axisTick: { lineStyle: { color: '#ccc' } },
+        axisLabel: { rotate: 30, fontSize: 10, color: '#666', interval: 0 },
+        boundaryGap: false
       },
       yAxis: {
         type: 'value',
         name: yField || '',
         nameGap: s.yAxis.nameGap,
+        nameTextStyle: { fontSize: 12, color: '#333' },
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: '#666', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#eee', type: 'dashed' } },
         min: s.yAxis.min,
         max: s.yAxis.max
       },
       series: [{
         type: 'line',
         data: hasObj ? pointStyles : values,
-        smooth: true,
-        lineStyle: { color: s.color || '#4f46e5' },
-        itemStyle: { color: s.color || '#4f46e5' },
+        smooth: 0.3,
+        symbol: 'circle',
+        symbolSize: 6,
+        lineStyle: { color: s.color || '#4f46e5', width: 2 },
+        itemStyle: { color: s.color || '#4f46e5', borderWidth: 2 },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: (s.color || '#4f46e5') + '33' },
+            { offset: 1, color: (s.color || '#4f46e5') + '05' }
+          ])
+        },
         label: {
           show: s.label.show,
           fontSize: s.label.fontSize,
-          color: s.label.color || undefined
+          color: s.label.color || '#666'
         }
       }]
     };
@@ -354,35 +420,57 @@ var ChartRenderer = (function () {
     });
 
     var option = {
-      title: { text: config.title || '', left: 'center' },
+      title: {
+        text: config.title || '',
+        left: 'center',
+        textStyle: { fontSize: 15, fontWeight: 600, color: '#333' }
+      },
       tooltip: {
         trigger: 'item',
-        formatter: '{b}: {c} ({d}%)'
+        formatter: '{b}: {c} ({d}%)',
+        backgroundColor: 'rgba(255,255,255,0.96)',
+        borderColor: '#e0e0e0',
+        textStyle: { color: '#333', fontSize: 12 }
       },
       legend: {
         type: 'scroll',
         orient: 'vertical',
-        right: s.grid.right,
+        right: 10,
         top: 60,
         bottom: 20,
-        textStyle: { fontSize: 11 }
+        textStyle: { fontSize: 11, color: '#666' },
+        pageTextStyle: { color: '#999' }
       },
+      color: s.color && Array.isArray(s.color) ? s.color : [
+        '#4f46e5', '#7c3aed', '#2563eb', '#0891b2', '#059669',
+        '#d97706', '#dc2626', '#db2777', '#7c3aed', '#6366f1',
+        '#0ea5e9', '#14b8a6', '#84cc16', '#f59e0b', '#f97316',
+        '#ef4444', '#ec4899', '#8b5cf6', '#6d28d9', '#4338ca'
+      ],
       series: [{
         type: 'pie',
         radius: ['20%', '60%'],
         center: ['40%', '55%'],
         data: data,
         label: {
-          formatter: '{b}: {d}%',
+          formatter: function (params) {
+            if (params.percent < 3) return '';
+            return params.name + ': ' + params.percent.toFixed(1) + '%';
+          },
           fontSize: s.label.fontSize,
-          color: s.label.color || undefined
-        }
+          color: s.label.color || '#333'
+        },
+        labelLine: {
+          length: 10,
+          length2: 15,
+          lineStyle: { color: '#bbb' }
+        },
+        emphasis: {
+          itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.15)' }
+        },
+        itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 }
       }]
     };
-
-    if (s.color && Array.isArray(s.color)) {
-      option.color = s.color;
-    }
 
     return option;
   }

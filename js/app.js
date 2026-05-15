@@ -92,6 +92,8 @@
     bindUploadEvents();
     bindChatEvents();
     initSettingsModal();
+    initResizeHandles();
+    initChartToolbar();
     window.addEventListener('resize', handleResize);
   }
 
@@ -579,6 +581,184 @@
     }
   }
 
+  function initResizeHandles() {
+    var leftHandle = document.getElementById('resize-handle-left');
+    var rightHandle = document.getElementById('resize-handle-right');
+    var uploadPanel = document.getElementById('upload-panel');
+    var chatPanel = document.getElementById('chat-panel');
+    var chartPanel = document.getElementById('chart-panel');
+
+    if (leftHandle) {
+      initDrag(leftHandle, function (dx) {
+        var newWidth = Math.max(200, Math.min(400, uploadPanel.offsetWidth + dx));
+        uploadPanel.style.width = newWidth + 'px';
+      });
+    }
+
+    if (rightHandle) {
+      initDrag(rightHandle, function (dx) {
+        var newWidth = Math.max(320, chartPanel.offsetWidth - dx);
+        chartPanel.style.width = newWidth + 'px';
+      });
+    }
+  }
+
+  function initDrag(handle, onMove) {
+    var startX = 0;
+
+    handle.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      startX = e.clientX;
+      handle.classList.add('active');
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+
+      function onMouseMove(e) {
+        var dx = e.clientX - startX;
+        startX = e.clientX;
+        onMove(dx);
+        handleResize();
+      }
+
+      function onMouseUp() {
+        handle.classList.remove('active');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        document.removeEventListener('mousemove', onMouseMove);
+        document.removeEventListener('mouseup', onMouseUp);
+      }
+
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    });
+  }
+
+  function initChartToolbar() {
+    var presets = document.querySelectorAll('.size-preset');
+    var applyBtn = document.getElementById('apply-size-btn');
+    var exportBtn = document.getElementById('export-chart-btn');
+    var widthInput = document.getElementById('chart-width-input');
+    var heightInput = document.getElementById('chart-height-input');
+
+    presets.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        presets.forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        var ratio = btn.getAttribute('data-ratio');
+        applyRatio(ratio);
+      });
+    });
+
+    if (applyBtn) {
+      applyBtn.addEventListener('click', function () {
+        applyCustomSize();
+      });
+    }
+
+    if (widthInput) {
+      widthInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') applyCustomSize();
+      });
+    }
+
+    if (heightInput) {
+      heightInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') applyCustomSize();
+      });
+    }
+
+    if (exportBtn) {
+      exportBtn.addEventListener('click', exportChart);
+    }
+  }
+
+  function showToolbar() {
+    var toolbar = document.getElementById('chart-toolbar');
+    if (toolbar) toolbar.classList.remove('hidden');
+  }
+
+  function applyRatio(ratio) {
+    var chartArea = document.getElementById('chart-area');
+    var container = document.getElementById('chart-container');
+    if (!chartArea || !container) return;
+
+    if (ratio === 'auto') {
+      chartArea.classList.remove('custom-size');
+      chartArea.style.width = '';
+      chartArea.style.height = '';
+      if (typeof ChartRenderer !== 'undefined') ChartRenderer.resize();
+      return;
+    }
+
+    var parts = ratio.split(':');
+    var rw = parseInt(parts[0], 10);
+    var rh = parseInt(parts[1], 10);
+
+    var containerW = container.clientWidth;
+    var containerH = container.clientHeight;
+
+    var w = containerW;
+    var h = Math.round(w * rh / rw);
+
+    if (h > containerH) {
+      h = containerH;
+      w = Math.round(h * rw / rh);
+    }
+
+    chartArea.classList.add('custom-size');
+    chartArea.style.width = w + 'px';
+    chartArea.style.height = h + 'px';
+
+    if (typeof ChartRenderer !== 'undefined') ChartRenderer.resize();
+  }
+
+  function applyCustomSize() {
+    var w = parseInt(document.getElementById('chart-width-input').value, 10);
+    var h = parseInt(document.getElementById('chart-height-input').value, 10);
+    if (!w || !h || w < 200 || h < 200) {
+      showToast('请输入有效的尺寸（最小 200x200）', 'error');
+      return;
+    }
+
+    var chartArea = document.getElementById('chart-area');
+    if (!chartArea) return;
+
+    var presets = document.querySelectorAll('.size-preset');
+    presets.forEach(function (b) { b.classList.remove('active'); });
+
+    chartArea.classList.add('custom-size');
+    chartArea.style.width = w + 'px';
+    chartArea.style.height = h + 'px';
+
+    if (typeof ChartRenderer !== 'undefined') ChartRenderer.resize();
+  }
+
+  function exportChart() {
+    if (typeof ChartRenderer === 'undefined' || !ChartRenderer.getChartInstance()) {
+      showToast('没有可导出的图表', 'error');
+      return;
+    }
+
+    var chart = ChartRenderer.getChartInstance();
+    var dpiSelect = document.getElementById('chart-dpi-select');
+    var pixelRatio = dpiSelect ? parseInt(dpiSelect.value, 10) : 2;
+
+    var dataUrl = chart.getDataURL({
+      type: 'png',
+      pixelRatio: pixelRatio,
+      backgroundColor: '#fff'
+    });
+
+    var link = document.createElement('a');
+    link.download = 'chart_' + Date.now() + '.png';
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showToast('图表已导出', 'success');
+  }
+
   function handleResize() {
     if (typeof ChartRenderer !== 'undefined') {
       ChartRenderer.resize();
@@ -613,6 +793,7 @@
     init: init,
     appendMessage: appendMessage,
     showToast: showToast,
+    showToolbar: showToolbar,
     enableChat: enableChat
   };
 
