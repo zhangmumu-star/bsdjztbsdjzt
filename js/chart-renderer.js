@@ -92,7 +92,9 @@ var ChartRenderer = (function () {
     var yField = config.yField;
     var labelField = config.labelField;
     var sizeField = config.sizeField;
+    var positions = ['top', 'bottom', 'right', 'left'];
     var highlightMap = buildHighlightMap(s.highlightItems);
+    var idx = 0;
 
     rawData.forEach(function (row) {
       var x = row[xField];
@@ -113,10 +115,12 @@ var ChartRenderer = (function () {
         if (hl.symbolSize) {
           item.symbolSize = hl.symbolSize;
         }
-        item.label = {};
-        if (hl.labelPosition) item.label.position = hl.labelPosition;
+        item.label = { position: hl.labelPosition || positions[idx % positions.length] };
         if (hl.labelColor) item.label.color = hl.labelColor;
+      } else {
+        item.label = { position: positions[idx % positions.length] };
       }
+      idx++;
 
       data.push(item);
       validRows.push(row);
