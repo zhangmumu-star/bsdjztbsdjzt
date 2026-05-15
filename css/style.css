@@ -34,10 +34,57 @@ html, body {
 }
 
 #app {
-  display: grid;
-  grid-template-columns: 280px 1fr 1fr;
+  display: flex;
   height: 100vh;
   gap: 0;
+}
+
+#upload-panel {
+  width: 280px;
+  min-width: 200px;
+  max-width: 400px;
+  flex-shrink: 0;
+}
+
+#chat-panel {
+  flex: 1;
+  min-width: 280px;
+}
+
+#chart-panel {
+  width: 50%;
+  min-width: 320px;
+}
+
+.resize-handle {
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+  z-index: 10;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.resize-handle:hover,
+.resize-handle.active {
+  background: var(--accent);
+}
+
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 32px;
+  border-radius: 1px;
+}
+
+.resize-handle:hover::after,
+.resize-handle.active::after {
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .panel-header {
@@ -73,7 +120,6 @@ html, body {
 }
 
 #upload-panel {
-  border-right: 1px solid var(--border-color);
   background: var(--bg-white);
   display: flex;
   flex-direction: column;
@@ -168,7 +214,6 @@ html, body {
   display: flex;
   flex-direction: column;
   background: var(--bg-white);
-  border-right: 1px solid var(--border-color);
 }
 
 #chat-messages {
@@ -285,12 +330,6 @@ html, body {
   background: var(--bg-white);
 }
 
-#chart-container {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-}
-
 #chart-empty {
   display: flex;
   align-items: center;
@@ -298,11 +337,6 @@ html, body {
   height: 100%;
   color: var(--text-muted);
   font-size: 15px;
-}
-
-#chart-area {
-  width: 100%;
-  height: 100%;
 }
 
 #toast {
@@ -502,37 +536,144 @@ html, body {
   display: none !important;
 }
 
+#chart-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-right: 1px solid var(--border-color);
+}
+
+.toolbar-group:last-child {
+  border-right: none;
+}
+
+.toolbar-btn {
+  padding: 4px 10px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.toolbar-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.toolbar-btn.size-preset.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+.size-input {
+  width: 56px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 12px;
+  text-align: center;
+  outline: none;
+  font-family: inherit;
+}
+
+.size-input:focus {
+  border-color: var(--accent);
+}
+
+.size-x {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dpi-select {
+  padding: 4px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+  background: var(--bg-primary);
+}
+
+.dpi-select:focus {
+  border-color: var(--accent);
+}
+
+.export-btn {
+  background: var(--accent) !important;
+  color: white !important;
+  border-color: var(--accent) !important;
+}
+
+.export-btn:hover {
+  background: var(--accent-hover) !important;
+}
+
+#chart-container {
+  flex: 1;
+  position: relative;
+  overflow: auto;
+}
+
+#chart-area {
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+}
+
+#chart-area.custom-size {
+  margin: 0 auto;
+}
+
 @media (max-width: 1024px) {
   #app {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr 1fr;
+    flex-direction: column;
     height: auto;
     min-height: 100vh;
   }
 
+  .resize-handle {
+    display: none;
+  }
+
   #upload-panel {
-    border-right: none;
-    border-bottom: 1px solid var(--border-color);
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0;
     max-height: 300px;
   }
 
   #chat-panel {
+    min-width: 0;
     min-height: 400px;
-    border-right: none;
-    border-bottom: 1px solid var(--border-color);
   }
 
   #chart-panel {
+    width: 100% !important;
+    min-width: 0;
     min-height: 400px;
   }
 }
 
 @media (max-width: 768px) {
-  #app {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 50vh 50vh;
-  }
-
   #chat-input-area {
     padding: 8px 12px;
   }

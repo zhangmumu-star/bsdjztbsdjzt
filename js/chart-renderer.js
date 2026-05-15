@@ -41,6 +41,10 @@ var ChartRenderer = (function () {
     }
 
     chartInstance.setOption(option, true);
+
+    if (typeof App !== 'undefined' && App.showToolbar) {
+      App.showToolbar();
+    }
   }
 
   function buildScatterOption(config, rawData) {
@@ -51,11 +55,18 @@ var ChartRenderer = (function () {
     var labelField = config.labelField;
     var sizeField = config.sizeField;
 
-    rawData.forEach(function (row) {
+    var positions = ['top', 'bottom', 'right', 'left'];
+
+    rawData.forEach(function (row, index) {
       var x = row[xField];
       var y = row[yField];
       if (x === null || y === null) return;
-      var item = { value: [x, y] };
+      var item = {
+        value: [x, y],
+        label: {
+          position: positions[index % positions.length]
+        }
+      };
       if (labelField && row[labelField] !== undefined) {
         item.name = row[labelField];
       }
@@ -80,6 +91,12 @@ var ChartRenderer = (function () {
           return result;
         }
       },
+      grid: {
+        left: 60,
+        right: 40,
+        top: 60,
+        bottom: 60
+      },
       xAxis: {
         type: 'value',
         name: xField || '',
@@ -100,10 +117,26 @@ var ChartRenderer = (function () {
           formatter: function (params) {
             return params.name || '';
           },
-          position: 'top',
-          fontSize: 10
+          fontSize: 10,
+          distance: 5
+        },
+        labelLine: {
+          show: true,
+          length: 5,
+          length2: 3,
+          lineStyle: {
+            color: '#999',
+            width: 1
+          }
+        },
+        emphasis: {
+          focus: 'series'
         }
-      }]
+      }],
+      labelLayout: {
+        moveOverlap: 'shiftY',
+        hideOverlap: true
+      }
     };
 
     if (config.splitLine) {
@@ -250,12 +283,25 @@ var ChartRenderer = (function () {
 
   function resize() {
     if (chartInstance) {
-      chartInstance.resize();
+      var chartArea = document.getElementById('chart-area');
+      if (chartArea && chartArea.classList.contains('custom-size')) {
+        chartInstance.resize({
+          width: parseInt(chartArea.style.width, 10),
+          height: parseInt(chartArea.style.height, 10)
+        });
+      } else {
+        chartInstance.resize();
+      }
     }
+  }
+
+  function getChartInstance() {
+    return chartInstance;
   }
 
   return {
     render: render,
-    resize: resize
+    resize: resize,
+    getChartInstance: getChartInstance
   };
 })();
