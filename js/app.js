@@ -215,7 +215,8 @@
     }, 90000);
 
     var bubble = streamEl.querySelector('.msg-bubble');
-    var isReasoner = settings.model && settings.model.toLowerCase().indexOf('reasoner') !== -1;
+    var modelLower = (settings.model || '').toLowerCase();
+    var isReasoner = modelLower.indexOf('reasoner') !== -1 || modelLower.indexOf('r1') !== -1;
     var reasoningEl = null;
 
     if (isReasoner) {
