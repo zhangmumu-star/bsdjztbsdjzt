@@ -94,7 +94,9 @@
     initSettingsModal();
     initResizeHandles();
     initChartToolbar();
+    initSessionButtons();
     window.addEventListener('resize', handleResize);
+    restoreSession();
   }
 
   function bindUploadEvents() {
@@ -134,6 +136,9 @@
       showToast('CSV 解析模块未加载', 'error');
       return;
     }
+    clearSession();
+    var chatContainer = document.getElementById('chat-messages');
+    if (chatContainer) chatContainer.innerHTML = '';
     CsvParser.parse(file);
   }
 
@@ -482,10 +487,14 @@
         window.lastChartConfig = merged;
         ChartRenderer.update(merged, window.csvData.data);
       } else {
+        if (lastChartConfig && lastChartConfig.style) {
+          config.style = deepMerge(lastChartConfig.style, config.style || {});
+        }
         lastChartConfig = config;
         window.lastChartConfig = config;
         ChartRenderer.render(config, window.csvData.data);
       }
+      persistChartConfig();
     }
   }
 
@@ -836,6 +845,170 @@
   function enableChat() {
     if (sendBtn) sendBtn.disabled = false;
     if (chatInput) chatInput.placeholder = '描述你想要的分析图表...';
+  }
+
+  var CHART_STORAGE_KEY = 'session_chartConfig';
+
+  function persistChartConfig() {
+    if (lastChartConfig) {
+      try {
+        localStorage.setItem(CHART_STORAGE_KEY, JSON.stringify(lastChartConfig));
+      } catch (e) {}
+    }
+  }
+
+  function restoreSession() {
+    var csvRestored = false;
+    if (typeof CsvParser !== 'undefined') {
+      csvRestored = CsvParser.restoreFromStorage();
+    }
+
+    if (!csvRestored) return;
+
+    if (typeof ChatHistory !== 'undefined') {
+      ChatHistory.load();
+      var msgs = ChatHistory.getAll();
+      msgs.forEach(function (m) {
+        if (m.role === 'user') {
+          appendMessage('user', m.content);
+        } else {
+          try {
+            var config = JSON.parse(m.content);
+            appendMessage('assistant', config.explanation || config.title || '图表已生成');
+          } catch (e) {
+            appendMessage('assistant', m.content);
+          }
+        }
+      });
+    }
+
+    try {
+      var saved = localStorage.getItem(CHART_STORAGE_KEY);
+      if (saved) {
+        var chartConfig = JSON.parse(saved);
+        if (chartConfig && chartConfig.chartType) {
+          lastChartConfig = chartConfig;
+          window.lastChartConfig = chartConfig;
+          if (typeof ChartRenderer !== 'undefined') {
+            ChartRenderer.render(chartConfig, window.csvData.data);
+          }
+        }
+      }
+    } catch (e) {}
+
+    enableChat();
+    showSessionButtons();
+  }
+
+  function clearSession() {
+    if (typeof ChatHistory !== 'undefined') {
+      ChatHistory.clear();
+    }
+    lastChartConfig = null;
+    window.lastChartConfig = null;
+    localStorage.removeItem(CHART_STORAGE_KEY);
+    localStorage.removeItem('session_csvData');
+    localStorage.removeItem('session_chatHistory');
+    hideSessionButtons();
+  }
+
+  function exportSession() {
+    if (!window.csvData) {
+      showToast('没有可导出的会话', 'error');
+      return;
+    }
+    var data = {
+      csvData: window.csvData,
+      chatHistory: typeof ChatHistory !== 'undefined' ? ChatHistory.getAll() : [],
+      lastChartConfig: window.lastChartConfig || lastChartConfig,
+      exportedAt: new Date().toISOString()
+    };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'chart-session-' + Date.now() + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('会话已导出', 'success');
+  }
+
+  function importSession() {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = function (e) {
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        try {
+          var data = JSON.parse(ev.target.result);
+
+          if (!data.csvData || !data.csvData.fields || !data.csvData.data) {
+            showToast('无效的会话文件', 'error');
+            return;
+          }
+
+          clearSession();
+          var chatContainer = document.getElementById('chat-messages');
+          if (chatContainer) chatContainer.innerHTML = '';
+
+          if (typeof CsvParser !== 'undefined') {
+            CsvParser.setData(data.csvData);
+          } else {
+            window.csvData = data.csvData;
+          }
+
+          if (typeof ChatHistory !== 'undefined' && data.chatHistory) {
+            ChatHistory.restore(data.chatHistory);
+            data.chatHistory.forEach(function (m) {
+              if (m.role === 'user') {
+                appendMessage('user', m.content);
+              } else {
+                try {
+                  var config = JSON.parse(m.content);
+                  appendMessage('assistant', config.explanation || config.title || '图表已生成');
+                } catch (ex) {
+                  appendMessage('assistant', m.content);
+                }
+              }
+            });
+          }
+
+          if (data.lastChartConfig && data.lastChartConfig.chartType) {
+            lastChartConfig = data.lastChartConfig;
+            window.lastChartConfig = data.lastChartConfig;
+            if (typeof ChartRenderer !== 'undefined') {
+              ChartRenderer.render(data.lastChartConfig, window.csvData.data);
+            }
+            persistChartConfig();
+          }
+
+          enableChat();
+          showSessionButtons();
+          showToast('会话已导入', 'success');
+        } catch (e) {
+          showToast('会话文件格式错误', 'error');
+        }
+      };
+      reader.readAsText(e.target.files[0]);
+    };
+    input.click();
+  }
+
+  function initSessionButtons() {
+    var exportBtn = document.getElementById('export-session-btn');
+    var importBtn = document.getElementById('import-session-btn');
+    if (exportBtn) exportBtn.addEventListener('click', exportSession);
+    if (importBtn) importBtn.addEventListener('click', importSession);
+  }
+
+  function showSessionButtons() {
+    var exportBtn = document.getElementById('export-session-btn');
+    if (exportBtn) exportBtn.classList.remove('hidden');
+  }
+
+  function hideSessionButtons() {
+    var exportBtn = document.getElementById('export-session-btn');
+    if (exportBtn) exportBtn.classList.add('hidden');
   }
 
   window.App = {

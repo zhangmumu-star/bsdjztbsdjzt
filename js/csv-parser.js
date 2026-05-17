@@ -1,6 +1,8 @@
 var CsvParser = (function () {
   'use strict';
 
+  var STORAGE_KEY = 'session_csvData';
+
   function parse(file) {
     var reader = new FileReader();
     reader.onload = function (e) {
@@ -53,8 +55,10 @@ var CsvParser = (function () {
       fileName: file.name
     };
 
-    updateUI(file, fields, data.length);
+    persistData(window.csvData);
+    updateUI(file.name, fields, data.length);
     App.enableChat();
+    App.showToast('CSV 解析成功，共 ' + data.length + ' 行数据', 'success');
   }
 
   function cleanRow(row, fields) {
@@ -90,7 +94,7 @@ var CsvParser = (function () {
     return cleaned;
   }
 
-  function updateUI(file, fields, rowCount) {
+  function updateUI(fileName, fields, rowCount) {
     var dropZone = document.getElementById('drop-zone');
     var fileInfo = document.getElementById('file-info');
     var fieldList = document.getElementById('field-list');
@@ -101,7 +105,7 @@ var CsvParser = (function () {
     if (dropZone) dropZone.style.display = 'none';
     if (fileInfo) {
       fileInfo.classList.remove('hidden');
-      if (fileNameEl) fileNameEl.textContent = file.name;
+      if (fileNameEl) fileNameEl.textContent = fileName;
       if (fileRowsEl) fileRowsEl.textContent = '共 ' + rowCount + ' 行数据';
     }
 
@@ -114,11 +118,43 @@ var CsvParser = (function () {
         fieldsEl.appendChild(li);
       });
     }
+  }
 
-    App.showToast('CSV 解析成功，共 ' + rowCount + ' 行数据', 'success');
+  function persistData(data) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (e) {
+      if (typeof App !== 'undefined') {
+        App.showToast('数据量较大，会话无法自动保存，请使用导出功能', 'warning');
+      }
+    }
+  }
+
+  function setData(csvData) {
+    window.csvData = csvData;
+    persistData(csvData);
+    updateUI(csvData.fileName, csvData.fields, csvData.rowCount);
+  }
+
+  function restoreFromStorage() {
+    try {
+      var saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        var csvData = JSON.parse(saved);
+        if (csvData && csvData.fields && csvData.data) {
+          window.csvData = csvData;
+          updateUI(csvData.fileName, csvData.fields, csvData.rowCount);
+          return true;
+        }
+      }
+    } catch (e) {}
+    return false;
   }
 
   return {
-    parse: parse
+    parse: parse,
+    persistData: persistData,
+    setData: setData,
+    restoreFromStorage: restoreFromStorage
   };
 })();

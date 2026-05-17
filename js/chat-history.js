@@ -3,6 +3,13 @@ var ChatHistory = (function () {
 
   var messages = [];
   var MAX_ROUNDS = 10;
+  var STORAGE_KEY = 'session_chatHistory';
+
+  function persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+    } catch (e) {}
+  }
 
   function add(role, content) {
     messages.push({ role: role, content: content });
@@ -10,6 +17,8 @@ var ChatHistory = (function () {
     while (messages.length > MAX_ROUNDS * 2) {
       messages.shift();
     }
+
+    persist();
   }
 
   function getRecent(rounds) {
@@ -26,10 +35,25 @@ var ChatHistory = (function () {
 
   function clear() {
     messages = [];
+    localStorage.removeItem(STORAGE_KEY);
   }
 
   function count() {
     return messages.length;
+  }
+
+  function restore(msgs) {
+    messages = msgs.slice();
+    persist();
+  }
+
+  function load() {
+    try {
+      var saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        messages = JSON.parse(saved);
+      }
+    } catch (e) {}
   }
 
   return {
@@ -37,6 +61,8 @@ var ChatHistory = (function () {
     getRecent: getRecent,
     getAll: getAll,
     clear: clear,
-    count: count
+    count: count,
+    restore: restore,
+    load: load
   };
 })();
