@@ -11,6 +11,7 @@ var ChartRenderer = (function () {
     bubbleSize: { min: 8, max: 60 },
     color: null,
     splitLineStyle: { type: 'dashed', color: '#999', width: 1 },
+    axisOrigin: null,
     highlightItems: []
   };
 
@@ -226,17 +227,47 @@ var ChartRenderer = (function () {
       }
     };
 
+    var markLines = [];
+
+    if (s.axisOrigin) {
+      if (s.axisOrigin.mode === 'onZero') {
+        option.xAxis.axisLine = { onZero: true };
+        option.yAxis.axisLine = { onZero: true };
+      } else if (s.axisOrigin.mode === 'custom') {
+        if (s.axisOrigin.x !== undefined && s.axisOrigin.x !== null) {
+          if (s.axisOrigin.hideDefaultAxis !== false) {
+            option.yAxis.axisLine = { show: false };
+          }
+          markLines.push({
+            xAxis: s.axisOrigin.x,
+            lineStyle: { type: 'solid', color: '#333', width: 1 },
+            label: { show: false }
+          });
+        }
+        if (s.axisOrigin.y !== undefined && s.axisOrigin.y !== null) {
+          if (s.axisOrigin.hideDefaultAxis !== false) {
+            option.xAxis.axisLine = { show: false };
+          }
+          markLines.push({
+            yAxis: s.axisOrigin.y,
+            lineStyle: { type: 'solid', color: '#333', width: 1 },
+            label: { show: false }
+          });
+        }
+      }
+    }
+
     if (config.splitLine) {
-      var markLines = [];
       if (config.splitLine.x !== undefined) {
         markLines.push({ xAxis: config.splitLine.x, lineStyle: { type: s.splitLineStyle.type, color: s.splitLineStyle.color, width: s.splitLineStyle.width } });
       }
       if (config.splitLine.y !== undefined) {
         markLines.push({ yAxis: config.splitLine.y, lineStyle: { type: s.splitLineStyle.type, color: s.splitLineStyle.color, width: s.splitLineStyle.width } });
       }
-      if (markLines.length > 0) {
-        option.series[0].markLine = { data: markLines };
-      }
+    }
+
+    if (markLines.length > 0) {
+      option.series[0].markLine = { silent: true, symbol: 'none', data: markLines };
     }
 
     return option;

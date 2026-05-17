@@ -42,6 +42,7 @@ var PromptBuilder = (function () {
     prompt += '    "bubbleSize": { "min": 数值, "max": 数值 },\n';
     prompt += '    "color": "整体颜色值",\n';
     prompt += '    "splitLineStyle": { "type": "线型", "color": "颜色", "width": 数值 },\n';
+    prompt += '    "axisOrigin": { "mode": "onZero或custom", "x": 数值, "y": 数值, "hideDefaultAxis": true/false },\n';
     prompt += '    "highlightItems": [\n';
     prompt += '      { "name": "数据项名称", "color": "颜色", "symbolSize": 数值, "labelPosition": "top/bottom/right/left", "labelColor": "颜色" }\n';
     prompt += '    ]\n';
@@ -64,6 +65,7 @@ var PromptBuilder = (function () {
     prompt += '- bubbleSize：气泡最小/最大尺寸(默认 min:8, max:60)\n';
     prompt += '- color：整体颜色\n';
     prompt += '- splitLineStyle：分割线样式(type/color/width)\n';
+    prompt += '- axisOrigin：坐标轴原点平移。mode为"onZero"时坐标轴交叉于零点；mode为"custom"时可指定x和/或y值，将轴线移到该位置（如 { "mode":"custom", "x":30 } 表示Y轴移到X=30处，形成十字交叉线）\n';
     prompt += '- highlightItems：指定某个数据点（按labelField对应的值精确匹配name）单独设置颜色(color)、大小(symbolSize)、标签位置(labelPosition: top/bottom/right/left)、标签颜色(labelColor)\n\n';
     prompt += '### bar（柱状图）\n';
     prompt += '- grid：边距\n';
@@ -102,8 +104,14 @@ var PromptBuilder = (function () {
     prompt += '输出：{ "chartType": "scatter", "style": { "highlightItems": [{ "name": "超星系列", "color": "#e74c3c", "symbolSize": 40 }] }, "explanation": "已将超星系列标红并放大" }\n\n';
     prompt += '用户："图表左边空间不够"\n';
     prompt += '输出：{ "chartType": "scatter", "style": { "grid": { "left": 100 } }, "explanation": "已将左边距扩大到100" }\n\n';
+    prompt += '用户："把Y轴移到X=30的位置"\n';
+    prompt += '输出：{ "chartType": "scatter", "style": { "axisOrigin": { "mode": "custom", "x": 30 } }, "explanation": "已将Y轴平移到X=30的位置" }\n\n';
+    prompt += '用户："坐标轴原点居中"\n';
+    prompt += '输出：{ "chartType": "scatter", "style": { "axisOrigin": { "mode": "onZero" } }, "explanation": "已将坐标轴交叉点设为原点" }\n\n';
+    prompt += '用户："画十字交叉线，交叉点在(50, 50)"\n';
+    prompt += '输出：{ "chartType": "scatter", "style": { "axisOrigin": { "mode": "custom", "x": 50, "y": 50 } }, "explanation": "已在(50,50)处绘制十字交叉线" }\n\n';
     prompt += '用户："我可以调整什么"（仅展示说明，不输出chartType）\n';
-    prompt += '输出：{ "explanation": "当前散点图可以调整的样式：\\n• 坐标轴：范围、名称间距\\n• 标签：显隐、字号、防重叠\\n• 气泡：大小范围\\n• 高亮：指定数据点的颜色和大小\\n• 分割线：样式和颜色\\n• 布局：上下左右边距" }\n\n';
+    prompt += '输出：{ "explanation": "当前散点图可以调整的样式：\\n• 坐标轴：范围、名称间距\\n• 标签：显隐、字号、防重叠\\n• 气泡：大小范围\\n• 高亮：指定数据点的颜色和大小\\n• 分割线：样式和颜色\\n• 坐标原点：平移Y轴位置(onZero居中/custom指定位置)\\n• 布局：上下左右边距" }\n\n';
     prompt += '用户："给个3D效果"（超出能力）\n';
     prompt += '输出：{ "explanation": "当前不支持3D效果。可以调整的样式有：坐标轴范围、标签位置和字号、气泡大小、颜色、单点高亮等。" }\n\n';
 
